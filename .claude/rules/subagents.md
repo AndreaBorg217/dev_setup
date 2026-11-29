@@ -82,4 +82,5 @@ judgement over returned evidence in the main thread.
   (`intent` filtered). Never return full files, logs, SQL, result
   sets, or build output; keep raw output in the sandbox.
 - Code-oriented agents use CodeGraph first, then Context Mode, then LSP and the `coding` skill. The orchestrator owns all
-  human-facing prose, which follows `Straight_to_the_Point`.
+  human-facing prose. Every worker follows the ASD-STE100 rule in the global
+  `CLAUDE.md` for drafts, receipts, and artifacts.

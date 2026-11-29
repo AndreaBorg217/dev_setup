@@ -10,6 +10,9 @@ Binding for every reply and all human-facing prose, including subagent drafts,
 artifacts, and commit or MR text. Check each reply against every rule below
 before sending it.
 
+Apply the ASD-STE100 writing rule in the global `CLAUDE.md` to every reply and
+human-facing artifact.
+
 ## Replies
 
 1. Lead with the answer, action, result, or blocker. Stop once it is stated.

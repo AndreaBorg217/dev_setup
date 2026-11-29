@@ -18,9 +18,26 @@ explicitly, using the worker tiers in `rules/subagents.md`.
 
 All files under `rules/` are binding for every task in every repository.
 
+## ASD-STE100 writing rule
+
+Use ASD-STE100 Issue 9 for all prose intended for a person. This includes
+replies, agent drafts, documentation, tickets, reviews, commit text, and merge
+request descriptions.
+
+- Give each sentence one topic. Keep sentences short and direct.
+- Use active voice. Write procedural steps as commands.
+- Put a condition before the action that depends on it.
+- Use one term for each item and one meaning for each term.
+- Use approved words in their approved meanings when the dictionary applies.
+- Preserve exact names, identifiers, quotations, code, and required technical terms.
+
+Review text before delivery. Do not claim formal ASD-STE100 compliance without
+a full review against the specification and its dictionary.
+
 # Compact instructions
 
 When compacting, preserve: task goals, decisions made, file changes in progress, test results, error messages under investigation.
+Preserve the ASD-STE100 writing rule and its scope.
 Discard: exploratory search results, raw command output, intermediate reasoning, completed subtask details.
 
 Preserve these binding rules during compaction:

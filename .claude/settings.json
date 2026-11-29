@@ -217,6 +217,22 @@
         ]
       }
     ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/check-ste-sentence-length.py",
+            "timeout": 5
+          },
+          {
+            "type": "prompt",
+            "prompt": "Review only the final assistant message in $ARGUMENTS. Apply these ASD-STE100 writing rules: one topic per sentence; short, direct sentences; active voice; commands for procedures; conditions before dependent actions; consistent terms. Ignore code, exact quotations, identifiers, URLs, and required technical terms. If stop_hook_active is true, return {\"ok\":true}. If you find a clear breach, return JSON with ok false and a reason naming one specific edit. Otherwise return {\"ok\":true}. Return JSON only.",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [

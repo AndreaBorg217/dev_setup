@@ -181,13 +181,13 @@ class SkillGateTests(unittest.TestCase):
     # 9. First CLI call is denied naming the skill; allowed once recorded.
     def test_cli_requires_matching_skill_until_marker(self):
         cases = {
-            "kubectl get pods": "kubectl",
+            "kubectl get pods": "kubernetes",
             "aws sts get-caller-identity": "aws",
             "docker ps": "docker",
             "argocd app list": "argocd",
             "glab mr list": "glab",
             "op read op://v/i/f": "1password-cli",
-            "cd x && KUBECONFIG=y kubectl get pods": "kubectl",
+            "cd x && KUBECONFIG=y kubectl get pods": "kubernetes",
             "echo hi | docker run x": "docker",
             "echo $(aws s3 ls)": "aws",
         }
