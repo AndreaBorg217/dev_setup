@@ -3,6 +3,7 @@
 
 # Track only user-managed config
 !.gitignore
+!.ignore
 !CLAUDE.md
 !settings.json
 !keybindings.json

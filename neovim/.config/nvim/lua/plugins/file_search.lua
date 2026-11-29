@@ -18,7 +18,7 @@ local builtin = require("telescope.builtin")
 
 -- --hidden and --no-ignore-vcs include local config files, so omit repository noise.
 local excluded_globs = {}
-for _, dir in ipairs({ ".git", "node_modules", ".venv", "venv", "__pycache__", "target", ".idea", ".settings" }) do
+for _, dir in ipairs({ ".git", "node_modules", ".venv", "venv", "__pycache__", "target", ".idea", ".settings", ".codegraph" }) do
 	vim.list_extend(excluded_globs, { "--glob", "!**/" .. dir .. "/**" })
 end
 for _, file in ipairs({ ".DS_Store", ".nvimlog", "nvim.log", ".luarc.json", ".project", ".classpath", "*.py[cod]" }) do

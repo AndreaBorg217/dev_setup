@@ -19,7 +19,7 @@ require("nvim-tree").setup({
 		git_ignored = false,
 		custom = {
 			"^\\.git$", "^\\.venv$", "^venv$", "^node_modules$", "^__pycache__$",
-			"^target$", "^\\.idea$", "^\\.settings$", "^\\.DS_Store$",
+			"^target$", "^\\.idea$", "^\\.settings$", "^\\.codegraph$", "^\\.DS_Store$",
 			"^\\.nvimlog$", "^nvim\\.log$", "^\\.luarc\\.json$",
 			"^\\.project$", "^\\.classpath$", "\\.py[cod]$",
 		},
