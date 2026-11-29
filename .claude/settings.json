@@ -141,6 +141,10 @@
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/check-bash-read"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/require-glab-mr-options.py"
           }
         ]
       },

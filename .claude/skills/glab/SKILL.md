@@ -31,7 +31,7 @@ Skill invocation does not authorize a mutation. Read-only inspection may run whe
 
 Every MR must have an assignee. Infer the user from the CLI (`glab auth status` or `glab api user` on the active host) and pass `--assignee` on `glab mr create`. If the user cannot be inferred, use `AskUserQuestion`; never create an MR unassigned.
 
-Every MR must squash commits and delete the source branch on merge. Pass `--squash-before-merge --remove-source-branch` on `glab mr create`. On an existing MR, read `squash` and `force_remove_source_branch` first: `glab mr update` only toggles these flags, so pass a flag only when its current value is false.
+Every MR must squash commits and delete the source branch on merge. Pass `--squash-before-merge --remove-source-branch` on `glab mr create`. The `require-glab-mr-options.py` hook denies `glab mr create` without `--assignee` and `--squash-before-merge`. On an existing MR, read `squash` and `force_remove_source_branch` first: `glab mr update` only toggles these flags, so pass a flag only when its current value is false.
 
 ## MR descriptions
 
