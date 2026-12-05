@@ -9,10 +9,8 @@ vim.pack.add({ "https://github.com/neovim/nvim-lspconfig" }, { confirm = false }
 
 require("plugins.mason")
 require("plugins.dap")
-require("plugins.dap_view")
 -- nvim-jdtls supplies the Java DAP bridge; native vim.lsp still starts JDT LS.
 vim.pack.add({ "https://github.com/mfussenegger/nvim-jdtls" }, { confirm = false })
-pcall(require, "plugins.spring_boot") -- R1: module may be removed later.
 require("plugins.tmux_navigator")
 require("plugins.flash")
 require("plugins.treesitter")
