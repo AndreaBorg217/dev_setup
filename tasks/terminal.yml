@@ -21,6 +21,20 @@
   tags:
     - "terminal"
 
+# Copying the TTF is not enough: macOS only exposes the font to apps such as
+# iTerm2 once it is registered with CoreText. The script is idempotent and
+# reports "already-registered" when there is nothing to do.
+- name: Activate MesloLGS Nerd Font with CoreText
+  ansible.builtin.command:
+    argv:
+      - swift
+      - "{{ ansible_facts.env.HOME }}/Documents/GitHub/dev_setup/scripts/register-font.swift"
+      - "{{ ansible_facts.env.HOME }}/Library/Fonts/MesloLGS NF Regular.ttf"
+  register: meslo_font_activation
+  changed_when: "meslo_font_activation.stdout is match('^registered: ')"
+  tags:
+    - "terminal"
+
 - name: Create iTerm2 DynamicProfiles directory
   ansible.builtin.file:
     path: "{{ ansible_facts.env.HOME }}/Library/Application Support/iTerm2/DynamicProfiles"
