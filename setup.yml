@@ -1,5 +1,11 @@
 - name: Configure local development environment
   hosts: localhost
+  # A password from --ask-become-pass is not exposed as a variable, and the
+  # Docker Desktop cask needs it as sudo_password.
+  vars_prompt:
+    - name: ansible_become_pass
+      prompt: macOS password (for sudo)
+      private: true
   tasks:
     - name: Configure Git tools
       ansible.builtin.include_tasks: tasks/git.yml

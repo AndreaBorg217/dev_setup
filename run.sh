@@ -107,8 +107,7 @@ echo ""
 cd "$REPO_DIR"
 
 echo "Running full setup (this may take a while)..."
-echo "Enter your macOS password when Ansible asks for the BECOME password."
-ansible-playbook setup.yml --ask-become-pass
+ansible-playbook setup.yml
 
 # ============================================================================
 # COMPLETION
