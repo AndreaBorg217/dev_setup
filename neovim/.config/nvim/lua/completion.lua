@@ -79,7 +79,7 @@ vim.api.nvim_create_autocmd("InsertCharPre", {
 		end
 
 		word_timer:start(
-			60,
+			vim.o.autocompletedelay + 60,
 			0,
 			vim.schedule_wrap(function()
 				-- get() does nothing while a menu is open, so close it first.
