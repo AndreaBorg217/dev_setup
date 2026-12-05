@@ -171,6 +171,16 @@
   tags:
     - "vim"
 
+# Without a real ~/.config, Stow folds the whole directory into one symlink
+# to neovim/.config, and ~/.config/nvim is then not a link.
+- name: Create ~/.config so Stow links only ~/.config/nvim
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.config"
+    state: directory
+    mode: "0755"
+  tags:
+    - "vim"
+
 - name: Stow Neovim config directory
   ansible.builtin.command:
     argv:

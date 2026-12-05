@@ -22,7 +22,6 @@ echo ""
 if ! command -v brew &> /dev/null; then
     echo "Installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> $HOME/.zprofile
     eval "$(/opt/homebrew/bin/brew shellenv)"
 else
     echo "Homebrew already installed"
@@ -108,7 +107,8 @@ echo ""
 cd "$REPO_DIR"
 
 echo "Running full setup (this may take a while)..."
-ansible-playbook setup.yml
+echo "Enter your macOS password when Ansible asks for the BECOME password."
+ansible-playbook setup.yml --ask-become-pass
 
 # ============================================================================
 # COMPLETION
@@ -117,4 +117,5 @@ ansible-playbook setup.yml
 echo ""
 echo "========================================================"
 echo "Installation complete!"
+echo "Open a new terminal to load brew and the new shell config."
 echo "========================================================"
