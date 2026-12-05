@@ -55,3 +55,7 @@ end, { desc = "Next error" })
 vim.keymap.set("n", "[e", function()
 	vim.diagnostic.jump({ count = -1, severity = vim.diagnostic.severity.ERROR })
 end, { desc = "Previous error" })
+
+vim.keymap.set("n", "<leader>xd", function()
+	vim.diagnostic.open_float({ scope = "line", focus = false })
+end, { desc = "Show diagnostics for the current line" })
