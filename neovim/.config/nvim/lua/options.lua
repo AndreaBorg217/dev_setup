@@ -14,7 +14,7 @@ vim.opt.wrap = false -- Keep code lines on one screen line by default.
 vim.opt.ignorecase = true -- Ignore case in searches by default.
 vim.opt.smartcase = true -- Match case when a search contains uppercase.
 vim.opt.complete = { ".", "w", "b", "o" } -- Suggest words from open buffers and the active LSP omnifunc.
-vim.opt.completeopt = { "menu", "menuone", "noselect", "popup", "fuzzy" } -- Show suggestions and documentation without selecting a match.
+vim.opt.completeopt = { "menu", "menuone", "noselect", "popup", "nosort" } -- Show suggestions and documentation without selecting a match. nosort keeps the LSP comparator order if fuzzy matching is re-enabled.
 vim.opt.autocomplete = true -- Trigger native completion while typing.
 
 vim.opt.cursorline = true -- Highlight the cursor's line.

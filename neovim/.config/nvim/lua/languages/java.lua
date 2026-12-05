@@ -42,19 +42,28 @@ vim.lsp.config("jdtls", {
 	end,
 	settings = {
 		java = {
-			completion = { importOrder = { "java", "javax", "org", "com" } },
+			completion = {
+				importOrder = { "java", "javax", "org", "com" },
+				-- Short prefixes otherwise return hundreds of JDK types. Hide the
+				-- internal packages and cap the remainder.
+				maxResults = 20,
+				filteredTypes = {
+					"java.awt.*",
+					"com.sun.*",
+					"sun.*",
+					"jdk.*",
+					"com.apple.*",
+					"org.graalvm.*",
+				},
+			},
 			format = { enabled = false },
 			-- referencesCodeLens = { enabled = true }, -- disabled per plan decision
-			-- inlayHints: jdt.ls v1.61.0 (the only version Mason's registry can install -- it is
-			-- both the latest git tag and the only version whose snapshot download URL resolves)
-			-- never wires ServerCapabilities.inlayHintProvider (verified via jar bytecode
-			-- inspection); settings kept commented for when a fixed build is available.
-			-- inlayHints = {
-			-- 	parameterNames = { enabled = "all", suppressWhenSameNameNumbered = true },
-			-- 	variableTypes = { enabled = true },
-			-- 	parameterTypes = { enabled = true },
-			-- 	formatParameters = { enabled = true },
-			-- },
+			-- JDT LS registers textDocument/inlayHint dynamically.
+			inlayHints = {
+				parameterNames = { enabled = "all" },
+				variableTypes = { enabled = true },
+				parameterTypes = { enabled = true },
+			},
 			saveActions = { organizeImports = require("config").AUTO_FORMAT },
 			sources = { organizeImports = { starThreshold = 999, staticStarThreshold = 999 } },
 		},

@@ -8,11 +8,14 @@ vim.lsp.config("*", {
 
 -- winborder is already set globally (options.lua), so no explicit border here.
 vim.api.nvim_create_autocmd("LspAttach", {
-	group = vim.api.nvim_create_augroup("lsp_inlay_hints", { clear = true }),
+	group = vim.api.nvim_create_augroup("lsp_attach_defaults", { clear = true }),
 	callback = function(event)
-		local client = vim.lsp.get_client_by_id(event.data.client_id)
-		if client and client.server_capabilities.inlayHintProvider then
-			vim.lsp.inlay_hint.enable(true, { bufnr = event.buf })
-		end
+		-- jdtls registers inlay hints dynamically after `initialized`, so its static
+		-- `server_capabilities.inlayHintProvider` stays nil. Enable unconditionally:
+		-- Neovim attaches the capability when the server registers the method.
+		vim.lsp.inlay_hint.enable(true, { bufnr = event.buf })
+		-- Keep autocomplete to LSP results in code buffers; buffer words add
+		-- duplicates and low-value matches.
+		vim.bo[event.buf].complete = "o"
 	end,
 })

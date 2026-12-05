@@ -35,6 +35,10 @@
       ansible.builtin.include_tasks: tasks/vscode.yml
       tags:
         - vscode
+    - name: Configure Java
+      ansible.builtin.include_tasks: tasks/java.yml
+      tags:
+        - java
     - name: Configure Neovim
       ansible.builtin.include_tasks: tasks/neovim.yml
       tags:

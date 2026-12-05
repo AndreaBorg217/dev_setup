@@ -62,7 +62,7 @@ This is a small tmux cheatsheet:
 
 Task: `tasks/neovim.yml`
 
-The Neovim task is currently disabled because its `setup.yml` include is commented out. Enable it there, or deploy directly with:
+To deploy the config directly:
 
 ```bash
 stow --restow --no-folding --target "$HOME" neovim

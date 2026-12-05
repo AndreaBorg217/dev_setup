@@ -1,0 +1,8 @@
+# Mason installs JDT LS itself. Its launcher needs a Java 25+ runtime.
+- name: Install Eclipse Temurin JDK 25
+  community.general.homebrew_cask:
+    name: temurin@25
+    state: present
+    sudo_password: "{{ ansible_become_pass }}"
+  tags:
+    - java

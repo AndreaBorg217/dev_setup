@@ -23,7 +23,8 @@ local tools = {
 	{ "ty", version = "0.0.75" },
 	{ "ruff", version = "0.16.8" },
 	{ "debugpy", version = "1.8.22" },
-	{ "jdtls", version = "v1.61.0" },
+	-- The registry pairs its current version with a specific Eclipse snapshot.
+	{ "jdtls" },
 	{ "java-debug-adapter", version = "0.59.0" },
 	{ "palantir-java-format", version = "2.99.0" },
 	{ "vscode-spring-boot-tools", version = "2.2.0" },
