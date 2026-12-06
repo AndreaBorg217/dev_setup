@@ -20,6 +20,10 @@ vim.opt.autocompletedelay = 150 -- Wait for a brief pause before opening word su
 vim.opt.pumheight = 10 -- Limit visible suggestions. The rest remain scrollable.
 
 vim.opt.cursorline = true -- Highlight the cursor's line.
+vim.opt.scrolloff = 999 -- Keep the cursor line near the middle of the window.
+if vim.fn.exists("+scrolloffpad") == 1 then
+    vim.opt.scrolloffpad = 1 -- Keep the cursor centered at the end of the file.
+end
 vim.opt.termguicolors = true -- Use 24-bit terminal colours.
 vim.opt.background = "dark" -- Select dark variants of colour schemes.
 vim.pack.add({ "https://github.com/folke/tokyonight.nvim" }, { confirm = false })
