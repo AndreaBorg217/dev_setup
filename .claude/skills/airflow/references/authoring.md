@@ -7,23 +7,90 @@ Full runnable code for every pattern below lives in
 # Authoring principles
 
 - A task should be a small idempotent piece of work that can be retried without side effects. Before looping over a list inside a task, consider `.expand()` instead - see "Serializing mapped instances" below for the case where instances must run strictly one after another.
-- Name task parameters for the domain value they carry, e.g. `table_name: str` or `orders: List[Dict]`. Do not invent a vague `spec` container.
+- Follow "Naming" for every task, parameter and variable.
 - Always consider side effects of a retry -> alerts, writes to a sink, etc.
 - Use `max_active_tis_per_dag` to cap concurrent instances of one mapped task - across active runs of the DAG, not just within one run. See "Serializing mapped instances" for the `1`-instance case.
 - Use DAG-level `max_active_tasks` to cap concurrent task instances within a single DAG run.
 - Use `get_current_context` inside the task body instead of passing context variables (e.g. `logical_date`) as a parameter. A task should only receive XComs it cannot compute itself, and only the ones it needs. This by definition excludes context variables and Airflow variables defined as `AIRFLOW_VAR_*` or through UI.
 - Prefer TaskFlow decorators (`@task`, `@task.sensor`, `@task.branch`, `@task.short_circuit`, `@task_group`) for custom Python logic; use purpose-built operators/sensors when one already implements the required external-system behavior (e.g. `TriggerDagRunOperator`) rather than reimplementing it as a `@task`. Define the DAG with `with DAG(...)` syntax.
 - Default the `schedule` parameter to `CronTriggerTimetable`.
-- Default a DAG to `max_active_runs=1` unless it's specifically designed for multiple runs in flight.
+- Set `max_active_runs=1` explicitly on every DAG. Do not rely on the Airflow default (`max_active_runs_per_dag`, 16). A value above `1` requires a code comment on the same line that states why concurrent runs are safe, for example `max_active_runs=3,  # runs write disjoint date partitions; no shared state`.
 - Use `pendulum` throughout for all date/time handling (`pendulum.datetime(...)`, `pendulum.duration(...)`, `pendulum.now("UTC")`, `.to_datetime_string()`) rather than the stdlib `datetime`/`timedelta`.
 - Type-hint every task's parameters and return value using the stdlib `typing` module.
 - Unless code is repeated, prefer inline logic inside the task definition over extracting a function - see "Serializing mapped instances" for the one exception.
+
+# Naming
+
+A reader must know what a task does, and to which object, from its `task_id` alone - in the graph view, in logs and in alerts.
+
+Tasks:
+
+- Name a task `<verb>_<object>` in snake_case: `create_staging_table`, `load_orders`, `send_failure_report`. The object names the real thing the task acts on.
+- Do not use a verb without a specific object, or a vague verb: `prepare`, `process`, `handle`, `run`, `execute`, `do_work`, `step_1`, `task_a`, `main`. If the only name you can find is vague, the task does too many things - split it.
+- Keep the function name and the `task_id` the same. Do not set `task_id=` to a different name on a `@task`.
+- Use a fixed verb for each kind of task:
+
+| Kind | Pattern | Example |
+|---|---|---|
+| Read state, no change | `get_`, `list_`, `check_` | `list_tables`, `check_cluster_exists` |
+| Create or change state | `create_`, `load_`, `update_`, `delete_`, `drop_` | `load_orders`, `drop_staging_table` |
+| Sensor | `wait_for_<resource>_<state>` | `wait_for_cluster_available` |
+| `@task.branch` | `choose_<decision>` | `choose_load_mode` |
+| `@task.short_circuit` | `has_<condition>` or `is_<condition>` (a question that returns `bool`) | `has_new_orders` |
+| Teardown | `delete_` or `drop_` + the setup's object | `drop_staging_table` |
+| Notification | `send_<message>` | `send_failure_report` |
+
+- Name a `@task_group` for the unit it produces: `orders_load`, `staging_table_lifecycle`. Do not repeat the group name in its child task ids - Airflow already prefixes them.
+
+Parameters and variables:
+
+- Name a value for the domain thing it holds, not its type or origin: `table_name: str`, `orders: List[Dict]`, `cluster_id: str`. Do not use `data`, `result`, `res`, `output`, `info`, `spec`, `config`, `obj`, `item`, `x`, `tmp`.
+- Use a plural name for a list and the singular for one element: `.expand(table_name=table_names)`.
+- Include the unit in a name that holds a quantity: `timeout_seconds`, `max_size_bytes`, `row_count`.
+- Name a `bool` as a question: `is_manual_run`, `has_new_rows`.
+- In the DAG body, name the `XComArg` a task returns for the value it holds, not for the task: `table_names = list_tables()`, not `t1 = list_tables()` or `list_tables_task = list_tables()`.
+- Name module constants in SCREAMING_SNAKE_CASE (see "Params, config, and constants").
+
+```python
+table_names = list_tables()
+staging_tables = create_staging_table.expand(table_name=table_names)
+load_staging_table.expand(staging_table_name=staging_tables) >> send_load_report()
+```
+
+# Concurrency
+
+Banned inside DAG and task code: `threading`, `concurrent.futures` (`ThreadPoolExecutor`, `ProcessPoolExecutor`), `multiprocessing`, `asyncio.gather` fan-out, and any other in-task worker pool. Hidden parallelism bypasses the scheduler, pools, retries, and per-item visibility in the UI.
+
+Get parallelism from Airflow instead: split the work into task instances (`.expand()`, separate tasks) and bound it with Airflow's own limits:
+
+- `max_active_tis_per_dag` on a task - caps concurrent instances of that task across all active runs.
+- `max_active_tasks` on the DAG - caps concurrent task instances within one DAG run.
+- `max_active_runs` on the DAG - caps concurrent DAG runs.
+- `pool` / `pool_slots` - caps load on a shared external system across DAGs.
+
+```python
+with DAG(dag_id="copy_tables", max_active_runs=1, max_active_tasks=4, ...):
+
+    @task
+    def list_tables() -> List[str]: ...
+
+    @task(max_active_tis_per_dag=2)
+    def copy_table(table_name: str) -> None: ...
+
+    copy_table.expand(table_name=list_tables())
+```
 
 # Retries and backoff
 
 - Task-level: `retries`, `retry_delay` (base `timedelta`), `retry_exponential_backoff` (bool), `max_retry_delay` (cap). Set sane defaults in `default_args`, override per-task only where needed - see "Serializing mapped instances" for the `retries=0` case.
 - With `retry_exponential_backoff=True`, wait grows roughly exponentially off `retry_delay`, deterministic jitter is added, and the result is capped at `max_retry_delay`. The exact arithmetic has changed across Airflow versions - check `next_retry_datetime` in the installed Airflow's `taskinstance.py` if the precise formula matters, rather than trusting a hardcoded formula.
-- Don't hand-roll a sleep/backoff loop inside a task body to work around a flaky dependency - use these operator-level knobs so retry behavior stays visible in the UI.
+- Banned inside a task body: hand-coded waiting and backoff - `time.sleep` loops, `while not ready` polling, `tenacity`/`backoff`/`retrying` decorators, or custom exponential-delay maths. Use these operator-level knobs for transient failures, and a sensor for "wait until X is ready" (see "Sensors"). Retry and wait behaviour then stays visible in the UI and frees the worker slot.
+- One exception: a serialized mapped task (see "Serializing mapped instances"). Its steps are helper functions inside one task instance, so no sensor can sit between them. Only there, a helper may poll an external operation until it finishes. The poll loop must:
+    1. Have a hard deadline from a named constant, and raise `AirflowException` when the deadline passes.
+    2. Use a fixed interval from a named constant. No exponential backoff.
+    3. Log each poll result.
+    4. Stay inside the task's `execution_timeout`.
+  Transient failures still use the task-level `retries`, not a retry loop in the helper.
 
 # Serializing mapped instances
 
@@ -32,6 +99,8 @@ Full runnable code for every pattern below lives in
 An expanded `@task_group` has no equivalent throttle that serializes a whole group instance. For a mapped chain `a >> b >> c`, the dependencies enforce `a[i] -> b[i] -> c[i]` within each instance, but do not add a cross-instance dependency from `c[0]` to `a[1]`. Airflow may therefore start `a[1]` before `c[0]` finishes. Putting `max_active_tis_per_dag=1` on each child only serializes copies of that child; it does not serialize the chain as one unit.
 
 When an expanded chain must run one logical instance at a time - `a[1]` cannot begin until `c[0]` has finished - implement the steps as ordinary helper functions called sequentially by one mapped `@task`, and set `max_active_tis_per_dag=1` on that outer task. Its task instance spans the entire chain, so the throttle serializes the logical instances rather than each step independently. This deliberately trades per-step Airflow visibility and retry control for chain-level serialization. Choose retry behavior based on whether the combined workflow is safe to rerun; the example uses `retries=0` to avoid blindly retrying a partially completed lifecycle.
+
+Typical case: for each item in a list, `create_staging_table -> load_staging_table -> validate_staging_table -> drop_staging_table`, and the next item must not start until the previous item has dropped its staging table. An expanded `@task_group` cannot give this, so one mapped task calls the 4 helpers in sequence. The helpers may wait for external operations only under the bounded poll rules in "Retries and backoff".
 
 Use this workaround only for that cross-instance serialization constraint. For every other use case, keep the steps as Airflow tasks and use native dependencies, TaskGroups, pools and concurrency controls, retries, and setup/teardown as appropriate.
 
@@ -116,7 +185,14 @@ See [examples.md#taskgroups](../examples.md#taskgroups).
 
 # Cross-DAG triggering
 
-`TriggerDagRunOperator` triggers and blocks on another DAG's run. Avoid combining `reset_dag_run=True` with `deferrable=True` - known to hang in deferred state on some Airflow versions (apache/airflow#57756); use `wait_for_completion` with `poke_interval` instead. Set `trigger_run_id` deterministically up front (Airflow 3 never pushes the child's run id back via XCom) when a downstream task needs to look the child run up later.
+`TriggerDagRunOperator` triggers and blocks on another DAG's run.
+
+Do not combine `reset_dag_run=True` with `deferrable=True`. Use `wait_for_completion=True` with `poke_interval` instead.
+
+- Bug: apache/airflow#57756, "Deferrable mode of TriggerDagRunOperator stays stuck if used with reset_dag_run". Reported on Airflow 3.1.1 with `apache-airflow-providers-standard` 1.9.0.
+- Symptom: with a fixed `trigger_run_id`, `wait_for_completion=True`, `deferrable=True` and `reset_dag_run=True`, the task stays in the deferred state forever after a clear and rerun.
+- Cause (from the fix PR): after the reset, the operator computes a new `logical_date`, but the cleared run keeps its original `logical_date`. The trigger filters on the new date, finds no run, and waits forever.
+- Fix: apache/airflow#57968, merged to `main` on 2025-11-14. The first release that contains it is not confirmed. Before you remove this rule for a deployment, confirm that the installed Airflow contains #57968: `_handle_trigger_dag_run` in `task_runner.py` must pass `execution_dates=None` when `run_ids` is set. Set `trigger_run_id` deterministically up front (Airflow 3 never pushes the child's run id back via XCom) when a downstream task needs to look the child run up later.
 
 `reset_dag_run` decides what happens if that deterministic run id already exists - three materially different operational policies, pick deliberately:
 
@@ -129,6 +205,42 @@ See [examples.md#cross-dag-triggering](../examples.md#cross-dag-triggering).
 # Sensors
 
 Prefer a purpose-built deferrable operator/sensor when one exists and the deployment supports deferral (a triggerer running) - it frees the worker slot entirely instead of just rescheduling it. When writing a custom `@task.sensor`, prefer `mode="reschedule"` over the default poke mode for any wait that shouldn't occupy a worker slot continuously: `@task.sensor(poke_interval=60, timeout=..., mode="reschedule")`. Express `timeout` via a named constant, and keep `poke_interval` conservative (roughly `>= 60s`) in reschedule mode - too-frequent rescheduling puts pressure on the scheduler.
+
+For any task that needs an external resource (cluster, instance, table, file, run), use this chain of separate tasks. Never wait inside the create or use task.
+
+1. Check - read current state. If the resource exists in a ready state, skip creation (branch or `AirflowSkipException`). If it exists in an unexpected state, fail loud (see "Fail-fast validation").
+2. Create - one idempotent `@task` that only issues the create call and returns the resource id.
+3. Wait - a deferrable sensor (`deferrable=True`) when a purpose-built one exists; otherwise `@task.sensor(..., mode="reschedule")`. The sensor returns `True` only when the resource is ready.
+4. Use - downstream tasks consume the resource after the sensor succeeds.
+
+```python
+@task.branch
+def choose_cluster_action() -> str:
+    cluster_state = client.describe_cluster(CLUSTER_ID)  # None if absent
+    if cluster_state is None:
+        return "create_cluster"
+    if cluster_state == "available":
+        return "wait_for_cluster_available"
+    raise AirflowFailException(f"Cluster {CLUSTER_ID} in unexpected state {cluster_state}")
+
+@task
+def create_cluster() -> None:
+    client.create_cluster(CLUSTER_ID)
+
+@task.sensor(poke_interval=60, timeout=CLUSTER_WAIT_TIMEOUT_SECONDS, mode="reschedule",
+             trigger_rule="none_failed_min_one_success")
+def wait_for_cluster_available() -> bool:
+    return client.describe_cluster(CLUSTER_ID) == "available"
+
+@task
+def load_orders() -> None: ...
+
+cluster_action = choose_cluster_action()
+cluster_created = create_cluster()
+cluster_available = wait_for_cluster_available()
+cluster_action >> [cluster_created, cluster_available]
+cluster_created >> cluster_available >> load_orders()
+```
 
 # Documentation
 
