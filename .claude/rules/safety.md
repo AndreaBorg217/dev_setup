@@ -27,10 +27,7 @@ Do not run conclusive operations without my explicit QA and approval. These incl
 
 - Git commits and pushes.
 - Merge/pull requests (GitLab or GitHub).
-- Tickets and comments in any tool (Jira, Linear, GitLab, GitHub).
+- Jira tickets.
 - Slack messages.
 - Notion writes (see interaction.md for scope).
 - Any operation that could trigger an email notification.
-
-Before any of these operations, show the exact text as a preview in a
-`markdown` fenced code block. Send that text verbatim after approval.
