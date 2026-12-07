@@ -33,6 +33,10 @@ Every MR must have an assignee. Infer the user from the CLI (`glab auth status` 
 
 Every MR must squash commits and delete the source branch on merge. Pass `--squash-before-merge --remove-source-branch` on `glab mr create`. The `require-glab-mr-options.py` hook denies `glab mr create` without `--assignee` and `--squash-before-merge`. On an existing MR, read `squash` and `force_remove_source_branch` first: `glab mr update` only toggles these flags, so pass a flag only when its current value is false.
 
+## Tags
+
+Every tag must be annotated. Create it with `glab api -X POST "projects/<id>/repository/tags" -f tag_name=<tag> -f ref=<sha> -f "message=<TICKET>: <what the release ships>"`, on the merge commit, following project convention. Read the previous tag's `message` first and match its style. The `require-glab-mr-options.py` hook denies a `repository/tags` POST without a non-empty `message`.
+
 ## MR descriptions
 
 Every final MR description must contain task-specific `Summary`, `Testing`, `Deployment`, `Rollback`, and `Considerations` content. State what actually ran and mark pending checks plainly. Use a mandatory repository template when present; otherwise use the bundled template.
