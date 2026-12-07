@@ -30,6 +30,7 @@ request descriptions.
 - Use one term for each item and one meaning for each term.
 - Use approved words in their approved meanings when the dictionary applies.
 - Preserve exact names, identifiers, quotations, code, and required technical terms.
+- Use British spelling. This replaces the American spelling rule in ASD-STE100.
 
 Review text before delivery. Do not claim formal ASD-STE100 compliance without
 a full review against the specification and its dictionary.
