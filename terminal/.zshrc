@@ -292,7 +292,7 @@ kpods() {
         echo "Usage: kpods [kubectl-get-flags]  (e.g. -n <ns>, -A, -o wide)"
         return 0
     fi
-    kubectl get pods --sort-by=.metadata.creationTimestamp "$@"
+    kubectl get pods --sort-by=.metadata.creationTimestamp -o wide "$@"
 }
 
 # List deployments (wide output, sorted by age); pass through extra flags e.g. -n <ns> or -A
