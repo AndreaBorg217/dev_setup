@@ -462,3 +462,5 @@ lsg () {
 gbc () {
     git branch "$@" && git checkout "$@"
 }
+
+eval $(thefuck --alias fuck)
