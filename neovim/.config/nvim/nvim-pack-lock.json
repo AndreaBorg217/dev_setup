@@ -8,6 +8,10 @@
       "rev": "09d9ebef2cc5a5c04db7a349cd6c61bdf84ecc8e",
       "src": "https://github.com/esmuellert/codediff.nvim"
     },
+    "droast.nvim": {
+      "rev": "06fafb1e81a52f8f56b82025873c9d907a9b98c5",
+      "src": "https://github.com/immanuwell/droast.nvim"
+    },
     "flash.nvim": {
       "rev": "5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a",
       "src": "https://github.com/folke/flash.nvim"

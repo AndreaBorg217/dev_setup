@@ -1,3 +1,6 @@
+-- Publish Dockerfile lint findings through Neovim diagnostics on save.
+vim.pack.add({ "https://github.com/immanuwell/droast.nvim" }, { confirm = false })
+
 -- Compose files need their own filetype so Docker's server receives the dockercompose language ID.
 vim.filetype.add({
 	filename = {

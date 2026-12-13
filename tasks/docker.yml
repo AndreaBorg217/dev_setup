@@ -12,6 +12,13 @@
   tags:
     - "docker"
 
+- name: Install droast Dockerfile linter
+  community.general.homebrew:
+    name: droast
+    state: present
+  tags:
+    - "docker"
+
 - name: Install Docker Desktop
   community.general.homebrew_cask:
     name: docker
