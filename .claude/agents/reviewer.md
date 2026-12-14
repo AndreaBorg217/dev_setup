@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Bounded Sonnet read-only reviewer for thermo-nuclear-strength code review — ambitious structural simplification, spaghetti/branching growth, file-size and abstraction/boundary quality. Dispatchable as a scheduled or delegated task, not just interactive.
-tools: Read, Grep, Glob, Bash, LSP, Skill, ToolSearch, mcp__codegraph__*, mcp__plugin_context-mode_context-mode__ctx_execute, mcp__plugin_context-mode_context-mode__ctx_execute_file, mcp__plugin_context-mode_context-mode__ctx_batch_execute, mcp__plugin_context-mode_context-mode__ctx_search, mcp__plugin_context-mode_context-mode__ctx_fetch_and_index
+tools: Read, Grep, Glob, Bash, LSP, Skill, ToolSearch
 disallowedTools: Agent, Edit, Write, NotebookEdit
 model: sonnet
 ---

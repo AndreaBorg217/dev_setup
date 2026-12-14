@@ -11,7 +11,7 @@ command=$(echo "$input" | jq -r '.tool_input.command // empty')
 [ -z "$command" ] && exit 0
 
 # Skip piped commands (cat file | grep) — those are targeted reads.
-# This is intentional; Context Mode handles broad multi-step extraction.
+# This is intentional; broad multi-step extraction goes to a worker agent.
 echo "$command" | grep -qE '\|' && exit 0
 
 # Skip redirections (cat file > out) — not a read-into-context operation

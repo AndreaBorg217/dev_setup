@@ -12,14 +12,12 @@
 - Use `op run` for 1Password-backed subprocesses and keep output masking enabled. Never use `op run --no-masking` or `OP_RUN_NO_MASKING=true`.
 - Use `bws run` only for trusted subprocesses that do not print their environment or secret variables.
 - Treat SOPS/KSOPS files as secrets even when they are encrypted in git. Never decrypt-and-print; only decrypt-and-pipe directly into a consuming process such as `kubectl apply -f -` or `kubectl diff -f -`.
-- Use `sops exec-env` or `sops exec-file` for subprocesses that need decrypted values. If decrypting to a temp file is unavoidable, use `TMPFILE=$(mktemp /tmp/sops_XXXXXX)`, install `trap 'rm -f "$TMPFILE"' EXIT INT TERM` immediately, and redirect decrypt output to `"$TMPFILE"` only.
-- Never read, cat, echo, copy, paste, or summarize decrypted temp-file values. If inspection is needed, show key names only, for example `grep -E '^\s+[A-Za-z0-9_.-]+:' "$TMPFILE" | sed 's/:.*/:/'`.
-- For SOPS edits, decrypt to `TMPFILE`, edit the temp file only as a handoff artifact, encrypt to `OUTFILE=$(mktemp /tmp/sops_out_XXXXXX)`, then atomically `mv "$OUTFILE" "$TARGET"`.
-- When encrypting a temp file back to a target, always use `sops encrypt --filename-override "$TARGET" --input-type yaml --output-type yaml "$TMPFILE" > "$OUTFILE"` so `.sops.yaml` rules match the real path instead of `/tmp`.
-- Before encrypting, check `grep -q '^sops:' "$TARGET"` when the target exists to avoid double-encrypting an already encrypted file.
-- After successful SOPS work, explicitly `rm -f "$TMPFILE" "$OUTFILE"` and clear the trap with `trap - EXIT INT TERM`.
-- Files under `~/.aws`, `~/.ssh`, `~/.kube`, `~/.config/gcloud`, `.netrc`, `.npmrc`, `*.pem`, `*.key`, `terraform.tfstate`, decrypted temp files, password-manager exports, Claude transcripts, and other plaintext secret stores are off-limits for direct reads. Use existence/count checks only, such as `stat`, `wc -l`, or `grep -c KEYNAME`.
+- Never read, cat, echo, copy, paste, or summarize decrypted temp-file values.
+- Never print or repr any line of a decrypted temp file. A script error can also print values, so pipe decrypted content straight into its consumer.
+- Follow the `sops` skill for SOPS decrypt, edit and encrypt steps.
+- Files under `~/.aws`, `~/.ssh`, `~/.kube`, `~/.config/gcloud`, `.netrc`, `.npmrc`, `*.pem`, `*.key`, `terraform.tfstate`, decrypted temp files, password-manager exports, and other plaintext secret stores are off-limits for direct reads. Use existence/count checks only, such as `stat`, `wc -l`, or `grep -c KEYNAME`.
 - Kubernetes Secret manifests must be SOPS-encrypted before being written to tracked paths.
+- In shared docs, skills and tickets, use neutral examples. Do not name internal repositories, services or tickets unless the document is about them.
 
 ## Conclusive Operations
 
@@ -31,3 +29,5 @@ Do not run conclusive operations without my explicit QA and approval. These incl
 - Slack messages.
 - Notion writes (see interaction.md for scope).
 - Any operation that could trigger an email notification.
+
+Present outbound drafts for QA one at a time: 1 MR description, ticket, comment, commit message, or Slack message per reply. Wait for approval or edits before you show the next draft.

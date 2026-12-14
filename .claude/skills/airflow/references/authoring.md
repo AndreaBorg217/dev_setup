@@ -10,6 +10,7 @@ Full runnable code for every pattern below lives in
 - Follow "Naming" for every task, parameter and variable.
 - Always consider side effects of a retry -> alerts, writes to a sink, etc.
 - Use `max_active_tis_per_dag` to cap concurrent instances of one mapped task - across active runs of the DAG, not just within one run. See "Serializing mapped instances" for the `1`-instance case.
+- Every mapped task sets `map_index_template`, so each instance shows its input instead of `0`, `1`, `2`. In a `@task`, reference the expanded argument by name: `@task(map_index_template="{{ table_name }}")`, or a key of it: `"{{ backup_item['source_table'] }}"`. Never use `task.parameters`: it does not exist on TaskFlow operators in Airflow 3, and every mapped instance fails with `UndefinedError`.
 - Use DAG-level `max_active_tasks` to cap concurrent task instances within a single DAG run.
 - Use `get_current_context` inside the task body instead of passing context variables (e.g. `logical_date`) as a parameter. A task should only receive XComs it cannot compute itself, and only the ones it needs. This by definition excludes context variables and Airflow variables defined as `AIRFLOW_VAR_*` or through UI.
 - Prefer TaskFlow decorators (`@task`, `@task.sensor`, `@task.branch`, `@task.short_circuit`, `@task_group`) for custom Python logic; use purpose-built operators/sensors when one already implements the required external-system behavior (e.g. `TriggerDagRunOperator`) rather than reimplementing it as a `@task`. Define the DAG with `with DAG(...)` syntax.

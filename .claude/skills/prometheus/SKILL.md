@@ -29,8 +29,6 @@ or Grafana panel extraction.
 6. Set a request timeout on every call; Prometheus can be slow on wide time ranges or high-cardinality queries.
 7. Parse the JSON response with a compact `jq` projection. Do not return the raw response or full metric label maps to the conversation.
 
-A hook redirects Bash `curl`: run these calls inside `ctx_execute`, not Bash.
-
 For a bounded instant-vector result:
 
 ```bash

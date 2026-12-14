@@ -14,6 +14,7 @@ LOCAL_AGENT_MODELS = {
     "analyst": "sonnet",
     "builder": "sonnet",
     "explorer": "haiku",
+    "general-purpose": "sonnet",
     "reviewer": "sonnet",
 }
 BUILTIN_AGENTS = {"explore", "plan"}

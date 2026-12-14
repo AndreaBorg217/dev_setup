@@ -10,9 +10,6 @@ Binding for every reply and all human-facing prose, including subagent drafts,
 artifacts, and commit or MR text. Check each reply against every rule below
 before sending it.
 
-Apply the ASD-STE100 writing rule in the global `CLAUDE.md` to every reply and
-human-facing artifact.
-
 ## Replies
 
 1. Lead with the answer, action, result, or blocker. Stop once it is stated.
@@ -26,6 +23,12 @@ human-facing artifact.
    changelog, or conclusion.
 6. Never restate the user's message or repeat a point.
 7. Show only modified code blocks unless the whole file is requested.
+8. Keep a reply to 30-50 words outside code blocks and tables, unless the
+   user asks for detail.
+9. Keep each sentence at 20 words or fewer.
+10. Do not explain options, plans, or reasoning unless the user asks.
+11. Never explain how a tool or system works unless the user asks.
+12. Give the context needed to act on each answer: name the subject, the evidence, and the consequence. Cut words, not substance. Never use a bare reference such as "option 1" or "item B".
 
 ## Lists
 
@@ -56,6 +59,19 @@ human-facing artifact.
 7. No emojis anywhere, including code comments, logs, and documentation.
 8. No em dashes. Use `-` or `->`.
 9. Use British spelling and digits for numbers (`8`, `4 billion`).
+
+## ASD-STE100
+
+Apply these rules to every reply and human-facing artifact.
+
+1. Give each sentence one topic. Keep sentences short and direct.
+2. Use active voice. Write procedural steps as commands.
+3. Put a condition before the action that depends on it.
+4. Use one term for each item and one meaning for each term.
+5. Use approved words in their approved meanings when the dictionary applies.
+6. Preserve exact names, identifiers, quotations, code, and required technical terms.
+7. Review text before delivery. Do not claim formal ASD-STE100 compliance
+   without a full review against the specification and its dictionary.
 
 ## Preserve
 

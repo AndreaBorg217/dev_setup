@@ -41,7 +41,7 @@ judgement over returned evidence in the main thread.
   diff, file, symbol, or branch. It never implements or delegates.
 - Never use `WebSearch` or `WebFetch` in the main thread. Route external research
   through `explorer`.
-- Skill discovery is manual and on demand — planner's one bounded inventory at plan time is the only exception. Do not run a catalogue before a task
+- Skill discovery is manual and on demand. Do not run a catalogue before a task
   or reject work because matching was not performed. Pass each applicable
   skill's exact name and resolved context to the worker.
 - Workers invoke every skill named in their prompt, treat supplied skill context
@@ -77,10 +77,10 @@ judgement over returned evidence in the main thread.
   - An Opus worker requires explicit user approval for that call.
   `hooks/advise-agent-routing.py` enforces the tiers; its denial names the
   expected model.
-- Workers gather with `ctx_batch_execute`, follow up with one batched
-  `ctx_search`, and process with `ctx_execute`/`ctx_execute_file`
-  (`intent` filtered). Never return full files, logs, SQL, result
-  sets, or build output; keep raw output in the sandbox.
-- Code-oriented agents use CodeGraph first, then Context Mode, then LSP and the `coding` skill. The orchestrator owns all
+- Workers use LSP for symbols, definitions, references, and diagnostics,
+  Grep/Glob for exact strings and files, Read for exact bytes needed, and Bash
+  for short fixed-output commands. Never return full files, logs, SQL, result
+  sets, or build output; return derived facts only.
+- Code-oriented agents use LSP and the `coding` skill. The orchestrator owns all
   human-facing prose. Every worker follows the ASD-STE100 rule in the global
   `CLAUDE.md` for drafts, receipts, and artifacts.

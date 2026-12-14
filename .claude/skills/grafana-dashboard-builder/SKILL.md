@@ -36,7 +36,7 @@ Ask these in order, one per turn. Use `AskUserQuestion` for items 3 and 4.
 
 ## Step 2 - Gather
 
-Read `references/pattern.md` first. Then build a metric inventory with the `prometheus` skill. Keep raw output in the sandbox (`ctx_execute`) and keep only the inventory.
+Read `references/pattern.md` first. Then build a metric inventory with the `prometheus` skill. Keep raw output out of the conversation and keep only the inventory.
 
 1. List metric names for the resource's prefix and exporter. Record type (counter, gauge, histogram, summary) from the metadata endpoint.
 2. For each candidate family, record its labels and whether series exist now.
@@ -93,7 +93,7 @@ op run --env-file <env-file> -- sh -c \
 ```
 
 1. Find the uid with `GET /api/search`, then fetch `GET /api/dashboards/uid/<uid>`. Keep `.dashboard` and its `version`. Save a local copy and work on that.
-2. Extract the broken panel with `jq` in `ctx_execute` (panels inside collapsed rows sit in the row panel's `panels`). Keep only that panel and the variables.
+2. Extract the broken panel with `jq` (panels inside collapsed rows sit in the row panel's `panels`). Keep only that panel and the variables.
 
 ### Fix Step 2 - Diagnose
 

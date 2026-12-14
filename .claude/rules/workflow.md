@@ -34,19 +34,20 @@
   docs, established libraries, and open-source implementations, compare the
   approaches, and build from the most established one. Do not implement a
   novel solution when a proven one fits; if none fits, say why before writing.
-- Investigate before asking. Gather only the evidence relevant to this edit via targeted CodeGraph/Context Mode lookups. Repository facts discoverable with a bounded search are research, not user questions; raise contradictions instead of silently choosing one. Do not pre-read full test/configuration manifests for surgical edits.
+- Investigate before asking. Gather only the evidence relevant to this edit via targeted LSP, Grep, and Glob lookups. Repository facts discoverable with a bounded search are research, not user questions; raise contradictions instead of silently choosing one. Do not pre-read full test/configuration manifests for surgical edits.
 - Run decisive checks available through current tools, including operational
   queries, before reporting an evidence gap. Do not defer an available check
   to later. A gap remains only when the agent cannot close it and human action
   is required; name the attempted check and exact blocker.
 - Ask only for unresolved user-owned decisions when a wrong assumption would materially change or discard the work. Include a recommended default.
-- Scale ceremony to blast radius. Let small changes with one obvious correct form proceed directly. Make assumptions, boundaries, and verification explicit for multi-step work and for changes involving schemas, authentication, money, migrations, deletion, or other high-risk state.
-- Structure implementation as small, coherent, reviewable behaviours or design
-  decisions. Complete and verify one unit before starting the next. Split only
-  at natural boundaries, not arbitrary line counts.
+- Scale ceremony to blast radius. Let small changes with one obvious correct form proceed directly. For a big change (a new feature, a change across repositories, or a change to schemas, authentication, money, migrations, deletion, or other high-risk state), use the `planner` skill: write PLAN.md with the decisions, alternatives and tradeoffs, get approval, then split it into self-contained sub-tickets. Implement 1 sub-ticket per session.
+- Plan each change as ordered MRs, and each MR as numbered commits. Each MR holds 1 coherent change and is safe to revert on its own; do not bundle unrelated changes. Each commit holds 1 behaviour with its tests, and a reviewer can read its diff in a few minutes. For each commit, give a title, the files in reading order, and its proof (test, mutation result, or check). Pass every configured gate (tests, linter, type checker, build) on each commit, and present its diff for review before you start the next. Split only at natural boundaries, not at arbitrary line counts.
 - Do not poll or sleep-loop for status (CI, deploys, pipelines, background jobs, `sleep N && check`). The user checks; poll only when the user explicitly asks.
 - Do not start broad refactors unless explicitly directed.
 - Keep work surgical and limited to the requested behavior and named files. Do not fix adjacent problems. If the task genuinely requires touching more, ask before expanding scope.
+- Apply every constraint the user stated earlier in this session to each later step. Before you act, check the action against those constraints.
+- Tag, push, or add logic (filters, guards, fallbacks) only when the user named it.
+- State the reason for each change in 1 clause, in the reply and in the commit or MR text.
 - If repository evidence invalidates an established assumption or approach, stop and explain the conflict instead of quietly improvising a different design.
 - A user correction replaces the current approach immediately: do not argue for a rejected structure. "Modify" means edit a file in place, not append or extend it with a new redundant block.
 - On a denied operation, correct a malformed or over-broad request once when the

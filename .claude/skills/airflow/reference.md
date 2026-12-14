@@ -12,7 +12,7 @@ Read the `1password-cli` skill and pin `OP_ACCOUNT` on every secret-reading `op`
 op --account "$OP_ACCOUNT" run --env-file="$HOME/.env.op" -- python3 script.py
 ```
 
-Keep resolved credentials and the JWT inside the subprocess. Never print them or put them in command arguments or tracked files. Fetch one token per investigation script and reuse it for its requests. `ctx_batch_execute` takes `commands` as a JSON array of `{label, command}` objects, not a stringified list.
+Keep resolved credentials and the JWT inside the subprocess. Never print them or put them in command arguments or tracked files. Fetch one token per investigation script and reuse it for its requests.
 
 ### Read-only investigation example
 

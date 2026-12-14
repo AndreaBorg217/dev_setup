@@ -1,7 +1,8 @@
 ---
 name: coding
 description: Mandatory for programming work in any language, including reading or changing source, debugging, code review, tests, builds, linting, type checking, porting or refactoring code between frameworks or languages, and code-oriented LSP use. Do not use for documentation-only or configuration-only work with no program logic.
-when_to_use: "YAGNI, simplicity, over-engineering, unnecessary abstraction, single concrete implementation, defensive guards, retries, fallbacks, wrappers, Arrange-Act-Assert, EAFP, codegraph_explore, ctx_batch_execute, ctx_search, ctx_execute, ctx_execute_file, ctx_fetch_and_index, LSP diagnostics, rg, port code, translate code, migrate code, refactor, dead code removal, scope creep, opportunistic refactor, linter, type checker, full test suite, blast radius, call site, helper extraction, code review, docstring, comment hygiene, exception handling, swallowing exceptions"
+when_to_use: "YAGNI, simplicity, over-engineering, unnecessary abstraction, single concrete implementation, defensive guards, retries, fallbacks, wrappers, Arrange-Act-Assert, EAFP, LSP diagnostics, rg, port code, translate code, migrate code, refactor, dead code removal, scope creep, opportunistic refactor, linter, type checker, full test suite, blast radius, call site, helper extraction, code review, docstring, comment hygiene, exception handling, swallowing exceptions"
+---
 
 # Coding
 
@@ -93,7 +94,19 @@ Use normal conditionals for expected control flow. Idiomatic EAFP is fine when i
 
 Before changing behaviour, identify each distinct required outcome and realistic regression in the affected data flow. For work with multiple paths or shared state, keep a brief requirement-to-proof checklist. Include observed production cases, downstream effects, and materially different event orders.
 
-Add or update a test when it gives decisive proof of required behaviour or protects against a realistic regression. Observe the expected failure before the fix when practical. Assert through the relevant call path and observable output. Test an internal identity or ownership property only when it is part of the contract. Do not test trivial wiring, guaranteed invariants, or cases invented solely for coverage.
+Write the test before the code. Add or update a test only when it gives decisive proof of required behaviour or protects against a realistic regression. Before you add a new test function, extend an existing parameterised test that covers the same call path. Assert through the relevant call path and observable output. Test an internal identity or ownership property only when it is part of the contract. Do not test trivial wiring, guaranteed invariants, or cases invented solely for coverage.
+
+### Mutation check
+
+Prove that each new or changed test can fail:
+
+1. Before the fix, run the test and observe the expected failure.
+2. After the fix, mutate the code under test: revert the fix, invert a condition, move a boundary (`<` to `<=`), or remove a branch. Run the test against each mutant. The test must fail.
+3. Restore the code and confirm that the test passes.
+4. If the repository already has a mutation tool (mutmut, Stryker, PIT, go-mutesting), run it on the changed lines only.
+5. Delete a test that kills no mutant beyond those the existing tests already kill.
+
+Report each mutant and its result in the final response.
 
 After the change, check every requirement against its proof. A nearby passing test does not cover an untested case.
 
@@ -105,7 +118,17 @@ Document the requirement or regression each test protects and why that case matt
 
 Use Arrange-Act-Assert. Do not test impossible behavior, language/framework behavior, trivial getters/setters, constants, or wiring merely for coverage.
 
-Prefer supplied real-world data; otherwise use clearly labelled synthetic data unless representativeness affects correctness.
+### Test inputs
+
+Derive test inputs from real data:
+
+1. For each input dimension of the code under test, query real data: a read-only production query, production logs, or recorded production payloads. Record the query and a summary of its output.
+2. Group the observed values of each dimension into equivalence classes: each distinct behaviour, plus the null, empty, boundary, and error values that the contract allows.
+3. Cover every combination of classes across dimensions in 1 parameterised test. Use 1 real value for each class.
+4. If the combination count is more than 50, stop. Show the dimensions and class counts, and ask whether to use pairwise coverage.
+5. Use synthetic data only when no real data is available. Label it as synthetic and give the reason.
+
+Do not add a class that the contract or construction forbids.
 
 Do not disable or weaken a justified failing test without permission.
 
@@ -127,23 +150,16 @@ Mention unrelated problems rather than fixing them without approval.
 
 Spend tokens on answers, not on discovery. Discovery order is fixed:
 
-1. CodeGraph for source: call `codegraph_explore` FIRST for how
-   something works, architecture, call flows, where/what a symbol is,
-   surveying an area, or before editing a symbol. Its returned source
-   is Read-equivalent: treat it as already Read and do NOT re-open
-   those files. One call is usually enough; stop there.
-2. Context Mode sandbox for data: GATHER with `ctx_batch_execute`,
-   FOLLOW-UP with one batched `ctx_search`, PROCESS with
-   `ctx_execute`/`ctx_execute_file` (always pass `intent` when output
-   may exceed ~5KB). Fetch URLs with `ctx_fetch_and_index`, never
-   `WebFetch`. Analyse large files, logs, or command output in the
-   sandbox, never with native `Read`/`Bash`/`Grep` loops.
-3. LSP for type intelligence: definitions, references, symbols, type
-   info, and diagnostics during exploration and implementation.
-4. Native tools last: `rg` only for exact strings, configs, or
-   non-symbolic content LSP and CodeGraph could not answer; `Read`
-   only for exact bytes needed for an edit; `Bash` only for short
-   fixed-output commands.
+1. LSP for source: definitions, references, symbols, type info, and
+   diagnostics during exploration and implementation. Before you edit a
+   symbol, call `LSP` findReferences on it to see its callers. Load the
+   tool with ToolSearch when it is deferred.
+2. `Grep`/`Glob` for exact strings, configs, files, and non-symbolic
+   content LSP could not answer.
+3. `Read` only for exact bytes needed for an edit.
+4. `Bash` only for short fixed-output commands. Filter large logs or
+   command output (`head`, `jq`, `grep -c`) so raw output stays out of the
+   conversation.
 
 ## Verification
 
@@ -153,8 +169,7 @@ checks. Do not run a full build or test suite after individual edits.
 Before completion, revisit each requirement and its proof. Discover the
 project's configured checks from its manifests and scripts. Run the relevant
 tests and available operational checks, then run each configured linter,
-formatter check, type checker, and full test suite once at the final source
-state. Record the exact command and result for each check. If a check is
+formatter check, type checker, and full test suite at each planned commit boundary. Record the exact command and result for each check. If a check is
 destructive or has a separate approval gate, prepare the exact command and
 request approval. A check that needs human approval remains open until the
 user decides. Claims in commits or MRs must match passing tests; do not claim
@@ -167,15 +182,14 @@ the current scope.
 
 When a language server is available for the language being edited, use it for
 type-aware navigation and diagnostics (definitions, references, symbols, type
-information, errors) after the CodeGraph/Context Mode pass above. Record the
+information, errors) after the discovery pass above. Record the
 diagnostic result. If no language server is available, state that explicitly;
 do not imply it ran. Treat language-server results as code intelligence, not
-as a substitute for the repository's configured verification commands. Run
-verification commands themselves inside `ctx_execute` with an `intent` filter
-so only failures and summaries enter context.
+as a substitute for the repository's configured verification commands. Filter
+verification output so only failures and summaries enter context.
 
 In the final response, name each configured check and its result, or say why
-it could not run. If no linter exists, say so and suggest an appropriate one.
+it could not run. If the repository has no linter config, run the default read-only checks for each changed file type: `ruff check` (Python), `shellcheck` (shell), `yamllint -d relaxed` (YAML), `kustomize build` (Kustomize overlays), `sqlfluff lint` (SQL, if installed). Report each command and result.
 
 ## Final Audit
 

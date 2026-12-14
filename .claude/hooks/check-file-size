@@ -13,7 +13,7 @@ offset=$(echo "$input" | jq -r '.tool_input.offset // empty')
 limit=$(echo "$input" | jq -r '.tool_input.limit // empty')
 
 # Allow targeted reads (offset or limit set) — Claude already knows what it needs.
-# This is intentional; Context Mode is the route for broader extraction.
+# This is intentional; broader extraction goes to a worker agent.
 if [ -n "$offset" ] || [ -n "$limit" ]; then
   exit 0
 fi

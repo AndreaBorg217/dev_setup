@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.andrea.mr-report-weekly</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/claude</string>
+        <string>-p</string>
+        <string>/mr-report weekly</string>
+        <string>--allowedTools</string>
+        <string>Bash(python3 ~/.claude/skills/mr-report/scripts/mr_report.py weekly)</string>
+        <string>mcp__claude_ai_Slack__slack_send_message</string>
+    </array>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Weekday</key><integer>6</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/Users/andrea.borg/Library/Logs/mr-report-weekly.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/andrea.borg/Library/Logs/mr-report-weekly.log</string>
+</dict>
+</plist>

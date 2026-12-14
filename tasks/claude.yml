@@ -111,29 +111,6 @@
   loop_control:
     label: "{{ item.target }}"
 
-- name: Add Context Mode marketplace
-  ansible.builtin.command:
-    argv:
-      - claude
-      - plugin
-      - marketplace
-      - add
-      - mksglu/context-mode
-  register: context_mode_marketplace
-  when: not ansible_check_mode
-  changed_when: "'Successfully added marketplace' in context_mode_marketplace.stdout"
-
-- name: Install Context Mode plugin
-  ansible.builtin.command:
-    argv:
-      - claude
-      - plugin
-      - install
-      - context-mode@context-mode
-  register: context_mode_install
-  when: not ansible_check_mode
-  changed_when: "'already installed' not in context_mode_install.stdout"
-
 - name: Add official Claude plugin marketplace
   ansible.builtin.command:
     argv:

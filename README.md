@@ -218,7 +218,7 @@ Task: `tasks/apps.yml`
 
 Task: `tasks/claude.yml`
 
-Installs the Claude Code cask, language servers (jdtls, pyright, gopls), CodeGraph, and Context Mode. Links `.claude/*` to `~/.claude/*` (machine-specific MCP registrations stay in untracked `~/.claude.json`). Run `codegraph init` once per repo.
+Installs the Claude Code cask, language servers (jdtls, pyright, gopls), and CodeGraph. Links `.claude/*` to `~/.claude/*` (machine-specific MCP registrations stay in untracked `~/.claude.json`). Run `codegraph init` once per repo.
 
 ### Agentic Principles
 
@@ -230,7 +230,7 @@ Installs the Claude Code cask, language servers (jdtls, pyright, gopls), CodeGra
 
 | Agent             | Model  | Purpose                                                                                             |
 | ----------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `explorer`        | haiku  | Read-only evidence collection (CodeGraph first, Context Mode sandbox for noisy output); never edits |
+| `explorer`        | haiku  | Read-only evidence collection (CodeGraph first); never edits |
 | `builder`         | sonnet | Focused edits to code, tests, and config with semantic judgement                                    |
 | `artifact-writer` | haiku  | Deterministic renders of approved docs/fixtures and mechanical config edits; no source logic        |
 
@@ -243,7 +243,6 @@ Two `PreToolUse` hooks are copied from Spotify's [portal-ai-plugins](https://git
 | `block-secret-exposure.py`    | `PreToolUse`   | `Bash\|Read\|Grep` | `.claude/scripts/block-secret-exposure.py`  | Blocks plaintext secret disclosure (`op read`, `bw get`, `sops -d` to stdout, untrapped temp-file redirects, `kubectl get secret -o yaml/json`, sensitive file reads) |
 | `check-file-size`             | `PreToolUse`   | `Read`             | `.claude/hooks/check-file-size`             | Blocks full reads of files >350 lines; redirects to the local `explorer` agent or offset/limit reads                                                                  |
 | `check-bash-read`             | `PreToolUse`   | `Bash`             | `.claude/hooks/check-bash-read`             | Blocks `cat/head/tail` on files >350 lines; piped/filtered reads pass through; otherwise redirects to the local `explorer` agent                                      |
-| `context-mode-cache-heal.mjs` | `SessionStart` | —                  | `.claude/hooks/context-mode-cache-heal.mjs` | No-op stub; real cache healing is owned by the `context-mode` plugin when installed                                                                                   |
 
 ### Skills
 
@@ -262,7 +261,6 @@ Two `PreToolUse` hooks are copied from Spotify's [portal-ai-plugins](https://git
 | `planner`                     | Human-in-the-loop planning on Opus (produces `plans/<slug>/`) |
 | `prometheus`                  | PromQL instant/range queries and metric discovery             |
 | `review-code`                 | Concrete correctness/maintainability/performance review       |
-| `session-efficiency-reviewer` | Local transcript cost audit (no prompt/tool output emitted)   |
 
 ### Statusline
 
@@ -282,7 +280,7 @@ Two `PreToolUse` hooks are copied from Spotify's [portal-ai-plugins](https://git
 | File                                     | Role                                                                                                                                                   |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `output-styles/Straight_to_the_Point.md` | Active output style (`settings.json:172`): lead with the answer, plain British English, no filler or em dashes; layered on `settings.json:outputStyle` |
-| `CLAUDE.md:1`                            | Core behavioural instructions; re-exports binding rules and the CodeGraph/Context Mode token-efficiency policy                                         |
+| `CLAUDE.md:1`                            | Core behavioural instructions; re-exports binding rules and the CodeGraph token-efficiency policy                                         |
 | `rules/safety.md`                        | Secret handling and conclusive-operation approvals                                                                                                     |
 | `rules/coding.md`                        | Requires the `coding` skill for code-facing work                                                                                                       |
 | `rules/workflow.md`                      | Investigate before asking; surgical scope; evidence-backed handoffs                                                                                    |

@@ -239,7 +239,7 @@ Supported params:
 ## .partial() + .expand()
 
 ```python
-@task
+@task(map_index_template="{{ table }}")
 def process_table(table: str, mode: str) -> None:
     ...
 

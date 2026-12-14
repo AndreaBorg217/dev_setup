@@ -3,7 +3,6 @@
   "env": {
     "DO_NOT_TRACK": "1",
     "ENABLE_TOOL_SEARCH": "true",
-    "CODEGRAPH_NO_PROMPT_HOOK": "1",
     "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1",
     "CLAUDE_CODE_EFFORT_LEVEL": "medium",
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "40"
@@ -14,18 +13,8 @@
       "Read(~/Documents/GitHub/**)",
       "Edit(~/Documents/GitHub/dev_setup/.claude/**)",
       "Write(~/Documents/GitHub/dev_setup/.claude/hooks/**)",
-      "Bash(codegraph status *)",
-      "Bash(codegraph query *)",
-      "Bash(codegraph explore *)",
-      "Bash(codegraph context *)",
-      "Bash(codegraph node *)",
-      "Bash(codegraph files *)",
-      "Bash(codegraph callers *)",
-      "Bash(codegraph callees *)",
-      "Bash(codegraph impact *)",
-      "Bash(codegraph affected *)",
-      "mcp__plugin_context-mode_context-mode__*",
-      "mcp__codegraph__*",
+      "Bash(git push --force-with-lease)",
+      "Bash(git push --force-with-lease *)",
       "WebSearch",
       "WebFetch"
     ],
@@ -78,11 +67,10 @@
       "Bash(bws secret list *)",
       "Bash(op run --no-masking *)",
       "Bash(echo $*)",
-      "Bash(printf *$*)",
-      "mcp__plugin_context-mode_context-mode__ctx_upgrade",
-      "mcp__plugin_context-mode_context-mode__ctx_purge"
+      "Bash(printf *$*)"
     ],
-    "ask": []
+    "ask": [],
+    "defaultMode": "auto"
   },
   "model": "opus",
   "fallbackModel": [
@@ -95,15 +83,6 @@
   ],
   "hooks": {
     "PreToolUse": [
-      {
-        "matcher": "ExitPlanMode",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/plan-exit-advisory.py"
-          }
-        ]
-      },
       {
         "matcher": "Task|Agent",
         "hooks": [
@@ -145,6 +124,10 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/require-glab-mr-options.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/require-fixup.py"
           }
         ]
       },
@@ -187,11 +170,32 @@
     ],
     "PostToolUse": [
       {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/warn-secret-output.py",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      },
+      {
         "matcher": "Skill",
         "hooks": [
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/record-skill-invocation.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/lint-after-edit.py",
+            "timeout": 30
           }
         ]
       }
@@ -217,12 +221,25 @@
         ]
       }
     ],
-    "SessionStart": [
+    "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "\"/Users/andrea.borg/.claude/hooks/context-mode-cache-heal.mjs\""
+            "command": "python3 ~/.claude/hooks/ste-feedback.py",
+            "timeout": 5,
+            "async": true
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/cleanup-worktrees.py",
+            "timeout": 10
           }
         ]
       }
@@ -236,20 +253,13 @@
     "jdtls-lsp@claude-plugins-official": true,
     "pyright-lsp@claude-plugins-official": true,
     "gopls-lsp@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true,
-    "context-mode@context-mode": true
+    "skill-creator@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
       "source": {
         "source": "github",
         "repo": "anthropics/claude-plugins-official"
-      }
-    },
-    "context-mode": {
-      "source": {
-        "source": "github",
-        "repo": "mksglu/context-mode"
       }
     }
   },

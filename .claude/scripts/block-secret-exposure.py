@@ -229,7 +229,13 @@ def is_safe_sops_tempfile(command: str) -> bool:
     has_mktemp = "mktemp" in lower and "/tmp/sops" in lower
     has_trap = "trap" in lower and "rm -f" in lower and "exit int term" in lower
     redirects_to_tmpfile = bool(re.search(r">\s*['\"]?\$\{?TMPFILE\}?['\"]?", command))
-    return has_mktemp and has_trap and redirects_to_tmpfile
+    prints_tmpfile = bool(
+        re.search(
+            r"\bprint\s*\(|\brepr\(|\b(cat|head|tail|less|more|tee|sed\s+-n|awk)\b[^|;&]*(\$\{?TMPFILE|\$\{?T\b)",
+            command,
+        )
+    )
+    return has_mktemp and has_trap and redirects_to_tmpfile and not prints_tmpfile
 
 
 def kustomize_uses_ksops(command: str, cwd: str) -> bool:
