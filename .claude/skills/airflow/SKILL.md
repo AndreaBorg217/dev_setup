@@ -11,8 +11,8 @@ Load the `coding` skill as well for Airflow source or test work.
 Choose only the detail needed for this task:
 
 - Authoring, review, DAG structure, concurrency, retry behaviour, waiting for
-  resources, task mapping, branching, setup/teardown, XCom, params,
-  documentation, and docstrings: read
+  resources, task mapping, mapped task groups, pod resources, timeouts,
+  branching, setup/teardown, XCom, params, documentation, and docstrings: read
   [references/authoring.md](references/authoring.md).
 - Live DAG operations, REST API calls, task state, logs, and XCom inspection:
   read [reference.md](reference.md).

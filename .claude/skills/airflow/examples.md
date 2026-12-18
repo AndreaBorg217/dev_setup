@@ -160,12 +160,23 @@ def process_batch(items: list) -> dict:
 ## Params, config, and constants
 
 ```python
-"target_id": Param(
-    None,
-    type=["null", "string"],
-    title="Target identifier",
-    pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
-),
+ORDER_STATUSES: List[str] = ["new", "shipped"]
+
+params={
+    "date_from": Param(None, type=["null", "string"], format="date", title="From (inclusive)"),
+    "statuses": Param(
+        [],
+        type="array",
+        items={"type": "string", "enum": ORDER_STATUSES},
+        title="Statuses",
+        description="Leave empty for all statuses.",
+    ),
+},
+
+@task
+def list_statuses() -> List[str]:
+    selected_statuses = get_current_context()["params"]["statuses"]
+    return selected_statuses or ORDER_STATUSES
 ```
 
 ## TaskGroups
@@ -176,6 +187,50 @@ def ingest_source(source: str):
     raw = fetch(source)
     validate(raw)
 ```
+
+## Mapped task groups
+
+```python
+@task(max_active_tis_per_dag=4)  # each call hits the same API
+def prepare_item(item: dict) -> dict: ...
+
+@task(max_active_tis_per_dag=2)
+def submit_job(prepared: dict) -> dict:
+    """Raises AirflowSkipException when there is nothing to submit"""
+    ...
+
+@task.sensor(
+    mode="reschedule",
+    poke_interval=60,
+    timeout=JOB_TIMEOUT_SECONDS,
+    max_active_tis_per_dag=4,
+)
+def wait_for_job_done(submitted: dict) -> PokeReturnValue:
+    try:
+        is_done = client.is_job_done(submitted["job_id"])
+    except requests.RequestException:
+        is_done = False  # transient error: not done yet, retry at the next poke
+    return PokeReturnValue(is_done=is_done, xcom_value=submitted)
+
+@task_group(tooltip="Prepare one item, submit its job and wait for the job")
+def item_group(item: dict) -> None:
+    prepared = prepare_item(item)
+    submitted = submit_job(prepared)
+    wait_for_job_done(submitted)
+
+@task(trigger_rule="all_done")
+def send_submit_summary() -> None:
+    pulled = get_current_context()["task_instance"].xcom_pull(
+        task_ids=["item_group.submit_job"]
+    )
+    submitted_jobs = [job for job in pulled if job is not None]
+    ...
+
+item_runs = item_group.expand(item=list_items())
+item_runs >> [record_summary(), send_submit_summary()]
+```
+
+A skip in `submit_job` skips `wait_for_job_done` of that instance only. `record_summary` also sets `trigger_rule="all_done"`.
 
 ## Cross-DAG triggering
 
@@ -201,40 +256,34 @@ with DAG(
     dag_id="orders_pipeline",
     description="Fetches, deduplicates, and loads new orders.",
     doc_md="""
-### Orders Pipeline
+## Purpose
 
 Fetches orders from the Orders API, removes orders already present in the target table, and loads the remaining orders.
 
-## Running manually
+## How it works
 
-The DAG can be triggered from the Airflow UI.
+1. `fetch_orders` reads the orders placed since `since` from the Orders API (connection `orders_api`).
+2. `dedupe_orders` drops orders already in the target table (connection `orders_db`).
+3. `load_orders` inserts the new orders. It is idempotent on `order_id`.
 
-Supported params:
+## How to run it
+
+Trigger the DAG from the Airflow UI. Supported params:
 
 - `since`: ISO date used as the lower bound when fetching orders.
 
-## Side effects
-
-- Inserts new rows into the target orders table.
-
-## Dependencies
-
-- Airflow connection: `orders_api` with API credentials.
-- Airflow connection: `orders_db` with Postgres credentials.
-
 ## Failure modes
 
-- Fails if the Orders API returns a non-2xx response.
-- Database query and insert failures propagate.
-- The load task is skipped when there are no new orders.
-- Inserts are idempotent on `order_id`, so retries do not create duplicate rows.
+- `fetch_orders` fails if the Orders API returns a non-2xx response.
+- `dedupe_orders` and `load_orders` fail on database errors. A retry does not create duplicate rows.
+- `load_orders` is skipped when there are no new orders.
 """,
     schedule="@daily",
     start_date=datetime(2026, 1, 1),
     catchup=False,
 ) as dag:
     ...
-"""
+```
 
 ## .partial() + .expand()
 
@@ -245,6 +294,70 @@ def process_table(table: str, mode: str) -> None:
 
 process_table.partial(mode="incremental").expand(table=["orders", "users", "payments"])
 ```
+
+## Mapping over a computed list
+
+```python
+MAX_MAP_LENGTH: int = 1024  # must equal core.max_map_length of the deployment
+BATCHES_PER_SHOP: int = 10
+
+@task
+def list_batches(shops: List[str], months: List[str]) -> List[Dict[str, Union[str, int]]]:
+    batches = [
+        {"shop": shop, "month": month, "batch": batch}
+        for shop in shops
+        for month in months
+        for batch in range(BATCHES_PER_SHOP)
+    ]
+    if len(batches) > MAX_MAP_LENGTH:
+        raise AirflowFailException(
+            f"{len(batches)} batches exceed core.max_map_length {MAX_MAP_LENGTH}; use fewer shops or months"
+        )
+    return batches
+
+@task(map_index_template="{{ shop }} {{ month }} {{ batch }}")
+def process_batch(shop: str, month: str, batch: int) -> None: ...
+
+@task(map_index_template="{{ shop }} {{ month }}")
+def summarise_shop(shop: str, month: str) -> None: ...
+
+process_batch.expand_kwargs(list_batches(shops, months)) >> summarise_shop.expand(shop=shops, month=months)
+```
+
+`expand_kwargs` maps one instance per dict. `expand` maps one instance per shop and month pair.
+
+## Worker resources and timeouts
+
+```python
+# The default worker pod is too small to load a large file.
+WORKER_MEMORY: str = "2Gi"  # largest observed input needs about 1.5Gi
+
+EXECUTOR_CONFIG_LARGE_POD: Dict[str, k8s.V1Pod] = {
+    "pod_override": k8s.V1Pod(
+        spec=k8s.V1PodSpec(
+            containers=[
+                k8s.V1Container(
+                    name="base",
+                    resources=k8s.V1ResourceRequirements(
+                        requests={"memory": WORKER_MEMORY}, limits={"memory": WORKER_MEMORY}
+                    ),
+                )
+            ]
+        )
+    )
+}
+```
+
+```python
+@task(
+    execution_timeout=pendulum.duration(minutes=30),  # slowest observed run is 10 minutes
+    executor_config=EXECUTOR_CONFIG_LARGE_POD,
+    max_active_tis_per_dag=3,  # each pod requests 2Gi
+)
+def load_file(file_name: str) -> None: ...
+```
+
+The import is `from kubernetes.client import models as k8s`.
 
 ## Expand only over a plain return value
 
@@ -344,9 +457,8 @@ def load_orders(dedupe_result: dict) -> None:
     - None
     Throws:
     - AirflowSkipException if `new_orders` is empty
-
-    Uses an upsert (insert-or-ignore on order id), so retries after a partial
-    failure can safely re-insert orders without creating duplicates.
+    Side effects: inserts rows into the target table. It uses an upsert (insert-or-ignore on order id),
+    so retries after a partial failure do not create duplicates.
     """
     ...
 

@@ -9,10 +9,9 @@ Full runnable code for every pattern below lives in
 - A task should be a small idempotent piece of work that can be retried without side effects. Before looping over a list inside a task, consider `.expand()` instead - see "Serializing mapped instances" below for the case where instances must run strictly one after another.
 - Follow "Naming" for every task, parameter and variable.
 - Always consider side effects of a retry -> alerts, writes to a sink, etc.
-- Use `max_active_tis_per_dag` to cap concurrent instances of one mapped task - across active runs of the DAG, not just within one run. See "Serializing mapped instances" for the `1`-instance case.
-- Every mapped task sets `map_index_template`, so each instance shows its input instead of `0`, `1`, `2`. In a `@task`, reference the expanded argument by name: `@task(map_index_template="{{ table_name }}")`, or a key of it: `"{{ backup_item['source_table'] }}"`. Never use `task.parameters`: it does not exist on TaskFlow operators in Airflow 3, and every mapped instance fails with `UndefinedError`.
-- Use DAG-level `max_active_tasks` to cap concurrent task instances within a single DAG run.
-- Use `get_current_context` inside the task body instead of passing context variables (e.g. `logical_date`) as a parameter. A task should only receive XComs it cannot compute itself, and only the ones it needs. This by definition excludes context variables and Airflow variables defined as `AIRFLOW_VAR_*` or through UI.
+- Cap parallelism with Airflow limits, not code. See "Concurrency" for each limit and "Serializing mapped instances" for the `1`-instance case.
+- Every mapped task sets `map_index_template`, so each instance shows its input instead of `0`, `1`, `2`. In a `@task`, reference the expanded argument by name: `@task(map_index_template="{{ table_name }}")`, a key of it: `"{{ shop['name'] }}"`, or several arguments: `"{{ shop }} {{ month }} {{ batch }}"`. Never use `task.parameters`: it does not exist on TaskFlow operators in Airflow 3, and every mapped instance fails with `UndefinedError`.
+- Use `get_current_context()` inside the task body instead of passing context variables (e.g. `logical_date`) as a parameter. Do not use `**context` or an injected `ti=None` parameter in a TaskFlow task. A task should only receive XComs it cannot compute itself, and only the ones it needs. This by definition excludes context variables and Airflow variables defined as `AIRFLOW_VAR_*` or through UI.
 - Prefer TaskFlow decorators (`@task`, `@task.sensor`, `@task.branch`, `@task.short_circuit`, `@task_group`) for custom Python logic; use purpose-built operators/sensors when one already implements the required external-system behavior (e.g. `TriggerDagRunOperator`) rather than reimplementing it as a `@task`. Define the DAG with `with DAG(...)` syntax.
 - Default the `schedule` parameter to `CronTriggerTimetable`.
 - Set `max_active_runs=1` explicitly on every DAG. Do not rely on the Airflow default (`max_active_runs_per_dag`, 16). A value above `1` requires a code comment on the same line that states why concurrent runs are safe, for example `max_active_runs=3,  # runs write disjoint date partitions; no shared state`.
@@ -69,13 +68,15 @@ Get parallelism from Airflow instead: split the work into task instances (`.expa
 - `max_active_runs` on the DAG - caps concurrent DAG runs.
 - `pool` / `pool_slots` - caps load on a shared external system across DAGs.
 
+Write the reason for each limit in a comment on the same line. A reader cannot tell a memory limit from a guess. Memory per pod and one open connection per instance are typical reasons.
+
 ```python
 with DAG(dag_id="copy_tables", max_active_runs=1, max_active_tasks=4, ...):
 
     @task
     def list_tables() -> List[str]: ...
 
-    @task(max_active_tis_per_dag=2)
+    @task(max_active_tis_per_dag=2)  # each copy holds 1 source connection
     def copy_table(table_name: str) -> None: ...
 
     copy_table.expand(table_name=list_tables())
@@ -121,8 +122,8 @@ See [examples.md#branching-and-gating](../examples.md#branching-and-gating).
 
 # Fail-fast validation
 
-- Raise `AirflowFailException` with a descriptive f-string for "this should never happen" precondition guards - not expected/recoverable business exceptions. It fails the task without using its `retries`, so never raise it for a transient failure (a 5xx, throttling, a "please try again" error).
-- Raise `AirflowException` for a transient failure the task should retry, including one an API reports inside a successful response (e.g. per-item errors in a batch call). It uses the task's `retries` and backoff, so the task must be safe to rerun.
+- Raise `AirflowFailException` with a descriptive f-string for a check where a retry cannot help: invalid params, an unexpected status, too many mapped items, a "this should never happen" precondition. Do not use it for expected, recoverable business cases. It fails the task without using its `retries`, so never raise it for a transient failure (a 5xx, throttling, a "please try again" error).
+- Raise `AirflowException`, or let any plain exception propagate, for a transient failure the task should retry, including one an API reports inside a successful response (e.g. per-item errors in a batch call). It uses the `retries` and backoff from `default_args`, so the task must be safe to rerun.
 - Raise `AirflowSkipException` when a task genuinely has nothing to do (empty input list, no new data) and that's a normal, expected outcome. Prefer this over branching around the task when the "nothing to do" check only applies to one task.
 - Idempotent-resource-creation pattern, for any task that provisions something external: read current state first; if it already exists in a "this task already succeeded" state, skip and return; if it exists in any other unexpected state, fail loud rather than silently overwriting. This makes retries safe.
 
@@ -159,7 +160,8 @@ The branching, fail-fast, and setup/teardown examples in [examples.md](../exampl
 
 # Params, config, and constants
 
-- Declare `Param` with the full validation surface available: `type=["string", "null"]` for optional params, `enum=[...]` for closed choices, `pattern=r"..."` for format-constrained strings, `format="date"`, and a `title`.
+- Declare `Param` with the full validation surface available: `type=["string", "null"]` for optional params, `enum=[...]` for closed choices, `pattern=r"..."` for format-constrained strings, `format="date"`, and a `title`. Build an `enum` from a module constant, so the Param and the code cannot drift apart.
+- Read params inside the task with `get_current_context()["params"]`, not as task arguments.
 - Pull static config into named module-level constants. Don't call `Variable.get()` (or fetch a Connection) at module scope - DAG files are re-parsed repeatedly, so a parse-time call means repeated metadata-DB/secrets-backend hits. Read Variables inside task runtime code, or via templated `{{ var.value.KEY }}` / `{{ var.json.KEY }}` in operator kwargs.
 - Name magic strings as SCREAMING_SNAKE module constants instead of repeating literals.
 - Distinguish manual vs. scheduled runs explicitly (`context["dag_run"].run_type`) and only honor param overrides on manual runs.
@@ -183,6 +185,19 @@ See [examples.md#params-config-and-constants](../examples.md#params-config-and-c
 - A group owns the dependencies between its own internal tasks - wire them with `>>` inside the `@task_group` function. Only the group's external inputs/outputs should cross the group boundary.
 
 See [examples.md#taskgroups](../examples.md#taskgroups).
+
+# Mapped task groups
+
+Use `group.expand(arg=list_task())` to run a chain of tasks once per element, when instances may overlap (for the strict one-at-a-time case see "Serializing mapped instances").
+
+- Set `tooltip=` on `@task_group`. Without it, Airflow uses the function's whole docstring as the UI tooltip (`airflow/sdk/definitions/decorators/task_group.py`, `if self.function.__doc__ and not task_group.tooltip`).
+- A verify or wait step inside a mapped group MUST be a TaskFlow sensor: `@task.sensor(mode="reschedule", poke_interval=..., timeout=...)` that returns `PokeReturnValue(is_done=..., xcom_value=...)`. Do not use a `time.sleep` loop (see "Retries and backoff"): it holds a worker slot for each mapped instance. In a poke, treat a transient HTTP error as "not done yet" until the timeout. A sensor timeout fails the task without a retry.
+- Set `max_active_tis_per_dag` on each task inside the group. The group has no limit of its own.
+- A skip inside the group (`AirflowSkipException`) skips the downstream tasks of that group instance only. Other instances continue. Use this when one step finds nothing to do.
+- A fan-in task after the group sets `trigger_rule="all_done"`, so it runs when some instances skip or fail.
+- Pull the group's results with the prefixed task id: `xcom_pull(task_ids=["item_group.submit_job"])`. A skipped instance gives `None`. Drop the `None` entries.
+
+See [examples.md#mapped-task-groups](../examples.md#mapped-task-groups).
 
 # Cross-DAG triggering
 
@@ -252,13 +267,12 @@ Keep the two separate:
 - `description` is the one-line summary shown in the Airflow DAG list.
 - `doc_md` contains the operational documentation for the DAG.
 
-`doc_md` should document, where applicable:
+`doc_md` uses these headings, in this order, where applicable:
 
-- **Purpose** — what the DAG does and why it exists.
-- **How to run it** — supported Airflow params, expected values, and any relevant manual-trigger behavior.
-- **Side effects** — tables, files, APIs, messages, or other external state the DAG creates or modifies.
-- **Dependencies** — required Airflow connections, variables, secrets/keys, external services, datasets, or upstream DAGs.
-- **Known failure modes** — expected reasons the DAG may fail or skip work, and any important retry/idempotency behavior.
+- **Purpose** - what the DAG does and why it exists.
+- **How it works** (or **Task flow**) - the tasks in run order, with what each reads, writes and checks. Include side effects (tables, files, APIs, messages) and dependencies (connections, variables, external services, upstream DAGs).
+- **How to run it** - supported Airflow params, expected values, and manual-trigger behaviour.
+- **Failure modes** - which task fails or skips, why, and the retry and idempotency behaviour. Name the task in each entry.
 
 See [examples.md#documentation](../examples.md#documentation) for a full DAG with all these sections.
 
@@ -267,6 +281,22 @@ See [examples.md#documentation](../examples.md#documentation) for a full DAG wit
 A mapped task's signature often needs more than the expanded element - `.expand()` alone only supplies the varying value. `.partial(**fixed_kwargs)` supplies the rest: every mapped instance gets the same `fixed_kwargs` plus its own value for whatever `.expand()` maps. Pre-filter/validate the input list before expanding - mapping over an unfiltered or unbounded list creates one task instance per element, so a bad or huge input list becomes an uncontrolled fan-out.
 
 See [examples.md#partial--expand](../examples.md#partial--expand).
+
+# Mapping over a computed list
+
+- Cross product of 2 lists: `.expand(shop=shops, month=months)` makes one instance per pair.
+- Irregular set, or several values per instance: make the upstream task return a list of dicts, one per instance, and use `.expand_kwargs(list_task())`. Each dict key must match an argument name of the mapped task. Use it when the set is not a full product (for example, months in which a shop is inactive).
+- Airflow refuses to map more instances than `core.max_map_length`. In the list task, compare the length with a `MAX_MAP_LENGTH` constant and raise `AirflowFailException`. State the limit and how to shorten the input. This fails at the source with a clear message, not later in the mapped task. Keep the constant equal to the deployment setting.
+
+See [examples.md#mapping-over-a-computed-list](../examples.md#mapping-over-a-computed-list).
+
+# Worker resources and timeouts
+
+- Set `execution_timeout` on every task that can hang or run long. Without it, a stuck instance holds its slot indefinitely. Choose a value above the slowest observed run.
+- When the default worker pod is too small, set `executor_config` with a `pod_override` for the mapped task that needs more. Define the override once as a module constant with a comment that gives the reason. The container name must be `base`.
+- Pair a larger pod with `max_active_tis_per_dag`, and comment the memory per pod. This bounds the total memory of the DAG.
+
+See [examples.md#worker-resources-and-timeouts](../examples.md#worker-resources-and-timeouts).
 
 # Expand only over a plain return value
 
@@ -289,7 +319,13 @@ Resolve credentials from a password manager - never hardcode them, never prompt 
 
 # Docstrings
 
-For any non-trivial task, the docstring documents its I/O contract, not just what it does - a one-line summary, what it receives and consumes, what it returns, when it raises, and why; whether it has side effects or is read-only.
+For any non-trivial task, the docstring documents its I/O contract, not just what it does. Use this format:
+
+- A one-line summary.
+- `Params:` what the task receives and consumes.
+- `Returns:` what it returns.
+- `Throws:` each exception and its condition.
+- `Side effects:` what it writes or deletes, and why a retry is safe. Omit the line for a read-only task.
 
 ```python
 @task
@@ -302,6 +338,7 @@ def enrich_orders(orders: List[Dict], users: Dict) -> dict:
     - enriched_order: List[Dict] -> orders joined with users on user_id
     Throws:
     - AirflowFailException if order has user_id not found in users
+    Side effects: none
     """
     ...
 ```
