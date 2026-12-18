@@ -7,11 +7,8 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from typing import Any
-
-AGENT_TOOL_LINE = re.compile(r'"name"\s*:\s*"Agent"')
 
 
 def load_input() -> dict[str, Any]:
@@ -23,12 +20,19 @@ def load_input() -> dict[str, Any]:
 
 
 def delegated_to_subagent(transcript_path: str, basename: str) -> bool:
-    pattern = re.compile(re.escape(basename))
     try:
         with open(transcript_path, "r", encoding="utf-8", errors="replace") as handle:
             for line in handle:
-                if AGENT_TOOL_LINE.search(line) and pattern.search(line):
-                    return True
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                blocks = entry.get("message", {}).get("content") or []
+                for block in blocks:
+                    if not isinstance(block, dict) or block.get("name") != "Agent":
+                        continue
+                    if basename in json.dumps(block, ensure_ascii=False):
+                        return True
     except OSError:
         return False
     return False

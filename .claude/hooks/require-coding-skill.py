@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 import time
 from pathlib import Path
@@ -26,7 +25,7 @@ _RETRY_DELAY_SECONDS = 0.2
 
 
 def _safe_id(raw: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]", "_", raw)
+    return "".join(char if char.isascii() and (char.isalnum() or char in "_-") else "_" for char in raw)
 
 
 def _marker_present(session_id: str, agent_id: str) -> bool:

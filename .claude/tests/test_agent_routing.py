@@ -60,7 +60,7 @@ class AgentRoutingTests(unittest.TestCase):
                 )
 
     def test_unknown_agents_accept_explicit_haiku_or_sonnet(self):
-        for model in ("haiku", "claude-sonnet-5"):
+        for model in ("haiku", "claude-sonnet-5", "sonnet5", "Haiku_4"):
             tool_input = {"subagent_type": "plugin:reviewer", "model": model}
             with self.subTest(model=model):
                 self.assertIsNone(self.run_hook("Agent", tool_input))

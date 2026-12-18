@@ -108,6 +108,18 @@ class RequireFixupTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self.run_hook(command))
 
+    def test_option_named_only_inside_the_message_does_not_exempt(self):
+        """Regression: a quoted `--amend` in the message must not count as the flag."""
+        self.stage("a.txt")
+        for command in (
+            "git commit -m 'explain --amend and --fixup'",
+            'git commit -m "msg --squash"',
+            "cd x && git commit -m y",
+            "echo ok\ngit -C . commit -m y",
+        ):
+            with self.subTest(command=command):
+                self.assertIn("--fixup=", self.reason(self.run_hook(command)))
+
     def test_other_commands_are_allowed(self):
         self.stage("a.txt")
         self.assertIsNone(self.run_hook("git status"))

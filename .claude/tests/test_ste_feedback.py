@@ -103,6 +103,10 @@ class SteFeedbackTests(unittest.TestCase):
                 reply = f"{phrase.upper()} {SHORT_SUBJECTS[0]}."
                 self.assertIn(f"banned phrase '{phrase}'", ste.check(reply))
 
+    def test_banned_phrase_inside_a_longer_word_is_not_reported(self):
+        reply = f"Unrobust {SHORT_SUBJECTS[0]}."
+        self.assertNotIn("banned phrase 'robust'", ste.check(reply))
+
     def test_code_table_url_and_quote_are_not_checked(self):
         """Synthetic reply: every non-prose part carries a breach that must be ignored."""
         long_run = " ".join(["word"] * 60)

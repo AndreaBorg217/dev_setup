@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import sys
 from typing import Any
 
-GIT_COMMIT = re.compile(r"\bgit\b[^|;&]*\bcommit\b")
-FIXUP_OPTIONS = re.compile(r"--(amend|fixup|squash)\b")
+# Shell punctuation becomes a space so a word is found as a token wherever the shell could run it.
+SHELL_PUNCTUATION = str.maketrans({char: " " for char in ";&|()$`<>\"'\n"})
+FIXUP_OPTIONS = ("--amend", "--fixup", "--squash")
 SHORT_SHA_LENGTH = 10
 
 
@@ -26,6 +26,30 @@ def git(cwd: str, *args: str) -> str:
     return subprocess.run(
         ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
     ).stdout.strip()
+
+
+def without_quoted_text(command: str) -> str:
+    """Blank out quoted spans so an option named in a commit message does not count as a flag."""
+    characters = []
+    quote = ""
+    for character in command:
+        if quote:
+            if character == quote:
+                quote = ""
+            continue
+        if character in "\"'":
+            quote = character
+            characters.append(" ")
+            continue
+        characters.append(character)
+    return "".join(characters)
+
+
+def is_fixup_exempt(command: str) -> bool:
+    for token in without_quoted_text(command).translate(SHELL_PUNCTUATION).split():
+        if token.startswith(FIXUP_OPTIONS):
+            return True
+    return False
 
 
 def fixup_advice(cwd: str) -> str:
@@ -64,7 +88,8 @@ def main() -> int:
     data = load_input()
     tool_input = data.get("tool_input")
     command = tool_input.get("command", "") if isinstance(tool_input, dict) else ""
-    if not GIT_COMMIT.search(command) or FIXUP_OPTIONS.search(command):
+    tokens = command.translate(SHELL_PUNCTUATION).split()
+    if "git" not in tokens or "commit" not in tokens or is_fixup_exempt(command):
         return 0
 
     try:

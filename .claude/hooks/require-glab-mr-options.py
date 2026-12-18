@@ -4,46 +4,58 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 
-MR_CREATE = re.compile(r"\bglab\s+mr\s+(?:create|new)\b")
-ASSIGNEE_FLAG = re.compile(r"(?:^|\s)(?:-a|--assignee)(?:[=\s]|$)")
-SQUASH_FLAG = re.compile(r"(?:^|\s)--squash-before-merge(?!=false)(?:[=\s]|$)")
-# Flag-like text inside a quoted title or description must not satisfy the check.
-QUOTED_STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
+# Shell punctuation becomes a space so a flag is found as a token wherever the shell could run it.
+# No quote parsing: mispaired quotes in a heredoc can swallow a whole command.
+SHELL_PUNCTUATION = str.maketrans({char: " " for char in ";&|()$`<>\"'\n"})
 
 # `glab api` sends POST when it has fields, so a field or an explicit POST on the tags endpoint
 # creates a tag. Without `message=` GitLab creates a lightweight tag (no annotation).
-TAG_API = re.compile(r"\bglab\s+api\b.*repository/tags\b")
-FIELD_FLAG = re.compile(r"(?:^|\s)(?:-f|-F|--field|--raw-field)(?:[=\s]|$)")
-POST_METHOD = re.compile(r"(?:-X|--method)[=\s]+[\"']?POST\b", re.IGNORECASE)
-OTHER_METHOD = re.compile(r"(?:-X|--method)[=\s]+[\"']?(?:GET|PUT|PATCH|DELETE)\b", re.IGNORECASE)
-MESSAGE_FIELD = re.compile(r"(?:-f|-F|--field|--raw-field)[=\s]+[\"']?message=[^\s\"']")
+FIELD_FLAGS = {"-f", "-F", "--field", "--raw-field"}
+METHOD_FLAGS = {"-X", "--method"}
 
 
-def mr_create_missing(unquoted: str) -> list[str]:
-    if not MR_CREATE.search(unquoted):
+def mr_create_missing(command: str) -> list[str]:
+    if "glab mr create" not in command and "glab mr new" not in command:
         return []
 
     missing = []
-    if not ASSIGNEE_FLAG.search(unquoted):
+    if "--assignee" not in command and " -a " not in command:
         missing.append("--assignee <username>")
-    if not SQUASH_FLAG.search(unquoted):
+    if "--squash-before-merge" not in command or "--squash-before-merge=false" in command:
         missing.append("--squash-before-merge")
     return missing
 
 
-def creates_tag_without_message(command: str, unquoted: str) -> bool:
-    if not TAG_API.search(command):
-        return False
-    if OTHER_METHOD.search(unquoted):
+def creates_tag_without_message(command: str) -> bool:
+    if "glab api" not in command or "repository/tags" not in command:
         return False
 
-    creates = POST_METHOD.search(unquoted) or FIELD_FLAG.search(unquoted)
-    if not creates:
+    tokens = command.translate(SHELL_PUNCTUATION).split()
+    methods = set()
+    has_field = False
+    has_message = False
+    for index, token in enumerate(tokens):
+        following = tokens[index + 1] if index + 1 < len(tokens) else ""
+        if token in METHOD_FLAGS:
+            methods.add(following.upper())
+        if token.startswith("--method="):
+            methods.add(token.removeprefix("--method=").upper())
+        if token in FIELD_FLAGS:
+            has_field = True
+            if following.startswith("message=") and following != "message=":
+                has_message = True
+        if token.startswith(("--field=", "--raw-field=")):
+            has_field = True
+            if token.partition("=")[2].startswith("message=") and not token.endswith("message="):
+                has_message = True
+
+    if methods - {"POST"}:
         return False
-    return not MESSAGE_FIELD.search(command)
+    if "POST" not in methods and not has_field:
+        return False
+    return not has_message
 
 
 def deny(reason: str) -> None:
@@ -63,9 +75,8 @@ def deny(reason: str) -> None:
 def main() -> int:
     payload = json.load(sys.stdin)
     command = str((payload.get("tool_input") or {}).get("command") or "")
-    unquoted = QUOTED_STRING.sub('""', command)
 
-    missing = mr_create_missing(unquoted)
+    missing = mr_create_missing(command)
     if missing:
         deny(
             f"GLAB_MR_OPTIONS_REQUIRED: `glab mr create` must pass {' and '.join(missing)} "
@@ -73,7 +84,7 @@ def main() -> int:
         )
         return 0
 
-    if creates_tag_without_message(command, unquoted):
+    if creates_tag_without_message(command):
         deny(
             "GLAB_TAG_MESSAGE_REQUIRED: a GitLab tag must be annotated. Pass "
             "`-f \"message=<TICKET>: <what the release ships>\"` on the `repository/tags` "

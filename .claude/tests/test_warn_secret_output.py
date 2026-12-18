@@ -78,6 +78,17 @@ class WarnSecretOutputTests(unittest.TestCase):
         self.assertIn(f"{len('Zx9fake-pw')} chars", context)
         self.assertNotIn("Zx9fake-pw", context)
 
+    def test_later_match_is_found_after_an_earlier_non_match(self):
+        """A short Airflow value or a credential-free URL first must not hide a later secret."""
+        self.assertIn(
+            f"{len(FAKE_TOKEN)} chars",
+            self.context(f"AIRFLOW_CONN_A=short AIRFLOW_CONN_B={FAKE_TOKEN}"),
+        )
+        self.assertIn(
+            "6 chars",
+            self.context("see https://gitlab.example.com/x and postgres://u:abcdef@db.example/app"),
+        )
+
     def test_password_under_six_characters_is_clean(self):
         self.assertIsNone(self.run_hook("postgres://svc_user:abcde@db.example.internal/app"))
 

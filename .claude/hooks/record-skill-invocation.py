@@ -21,7 +21,6 @@ Two hook event shapes are handled:
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -38,7 +37,7 @@ def load_input() -> dict[str, Any]:
 
 
 def safe_id(raw: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]", "_", raw)
+    return "".join(char if char.isascii() and (char.isalnum() or char in "_-") else "_" for char in raw)
 
 
 def skill_from_payload(payload: dict[str, Any]) -> str:

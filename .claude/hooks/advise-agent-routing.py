@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 from typing import Any
 
@@ -18,7 +17,7 @@ LOCAL_AGENT_MODELS = {
     "reviewer": "sonnet",
 }
 BUILTIN_AGENTS = {"explore", "plan"}
-MODEL_TIER = re.compile(r"(?:^|[^a-z])(haiku|sonnet|opus)(?=$|[^a-z])")
+MODEL_TIERS = {"haiku", "sonnet", "opus"}
 
 
 def load_input() -> dict[str, Any]:
@@ -31,7 +30,8 @@ def load_input() -> dict[str, Any]:
 
 def model_tier(value: Any) -> str:
     model = str(value or "").lower()
-    tiers = set(MODEL_TIER.findall(model))
+    letters_only = "".join(char if "a" <= char <= "z" else " " for char in model)
+    tiers = MODEL_TIERS & set(letters_only.split())
     if len(tiers) == 1:
         return tiers.pop()
     return ""

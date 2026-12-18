@@ -8,13 +8,13 @@ prints the value itself.
 from __future__ import annotations
 
 import json
-import re
 import sys
 from typing import Any
 
 
-AIRFLOW_CONNECTION = re.compile(r"\bAIRFLOW_?_?CONN\w*\W{1,6}([A-Za-z0-9+/=]{40,})")
-CONNECTION_STRING = re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:([^\s@/]{6,})@")
+MIN_AIRFLOW_VALUE_LENGTH = 40
+MIN_PASSWORD_LENGTH = 6
+BASE64_CHARACTERS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
 
 
 def load_input() -> dict[str, Any]:
@@ -25,14 +25,52 @@ def load_input() -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def find_secret(output_text: str) -> tuple[str, int] | None:
-    match = AIRFLOW_CONNECTION.search(output_text)
-    if match:
-        return "Airflow connection value", len(match.group(1))
+def airflow_value_length(output_text: str) -> int:
+    """Length of the base64-like value after an AIRFLOW_CONN name, or 0 when it is too short."""
+    for marker in ("AIRFLOW_CONN", "AIRFLOW__CONN"):
+        start = output_text.find(marker)
+        while start != -1:
+            position = start + len(marker)
+            while position < len(output_text) and (output_text[position].isalnum() or output_text[position] == "_"):
+                position += 1
 
-    match = CONNECTION_STRING.search(output_text)
-    if match:
-        return "connection string", len(match.group(1))
+            separator_start = position
+            while position < len(output_text) and not (output_text[position].isalnum() or output_text[position] == "_"):
+                position += 1
+            separator_length = position - separator_start
+
+            value_start = position
+            while position < len(output_text) and output_text[position] in BASE64_CHARACTERS:
+                position += 1
+            if 1 <= separator_length <= 6 and position - value_start >= MIN_AIRFLOW_VALUE_LENGTH:
+                return position - value_start
+            start = output_text.find(marker, start + 1)
+    return 0
+
+
+def connection_password_length(output_text: str) -> int:
+    """Length of the password in `scheme://user:password@host`, or 0 when it is too short."""
+    start = output_text.find("://")
+    while start != -1:
+        authority = output_text[start + 3 :]
+        for stop in (" ", "\t", "\n", "\r", "/"):
+            authority = authority.split(stop, 1)[0]
+        userinfo, at_sign, _host = authority.partition("@")
+        user, colon, password = userinfo.partition(":")
+        if at_sign and colon and user and len(password) >= MIN_PASSWORD_LENGTH:
+            return len(password)
+        start = output_text.find("://", start + 1)
+    return 0
+
+
+def find_secret(output_text: str) -> tuple[str, int] | None:
+    length = airflow_value_length(output_text)
+    if length:
+        return "Airflow connection value", length
+
+    length = connection_password_length(output_text)
+    if length:
+        return "connection string", length
 
     return None
 

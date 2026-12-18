@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -24,7 +23,7 @@ _RETRY_DELAY_SECONDS = 0.2
 
 
 def _safe_id(raw: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]", "_", raw)
+    return "".join(char if char.isascii() and (char.isalnum() or char in "_-") else "_" for char in raw)
 
 
 def _marker_present(session_id: str, agent_id: str, skill: str = "git") -> bool:
@@ -41,25 +40,33 @@ CLI_SKILLS = {
     "glab": "glab",
     "op": "1password-cli",
 }
-CLI_COMMAND = re.compile(
-    r"(?:^|[;&|(\n])\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-    r"(" + "|".join(CLI_SKILLS) + r")\s"
-)
-QUOTED_STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
+# Shell punctuation becomes a space so a CLI name is found as a token wherever the shell could
+# run it. No quote stripping: mispaired quotes in a heredoc can swallow a whole command.
+SHELL_PUNCTUATION = str.maketrans({char: " " for char in ";&|()$`<>\"'\n"})
 
-GIT_MUTATING_COMMAND = re.compile(
-    r"(?:^|[;&|]|\bcd\b[^;&|]*;)\s*"
-    r"(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-    r"git\s+"
-    r"(?:-C\s+\S+\s+|--git-dir=\S+\s+|--work-tree=\S+\s+)*"
-    r"(?:"
-    r"commit|push|merge|rebase|reset|tag|cherry-pick|pull|restore|clean"
-    r"|branch\s+-[dD]"
-    r"|checkout\s+-b"
-    r"|switch\s+-[cC]"
-    r"|stash\s+(?:pop|drop)"
-    r")\b"
-)
+# `git` plus any of these tokens counts as a git mutation. False positives are accepted.
+GIT_MUTATING_SUBCOMMANDS = {
+    "commit", "push", "merge", "rebase", "reset", "tag", "cherry-pick", "pull", "restore", "clean",
+}
+# Subcommand token -> flag or subcommand tokens that make it mutating.
+GIT_MUTATING_WITH = {
+    "branch": {"-d", "-D"},
+    "checkout": {"-b"},
+    "switch": {"-c", "-C"},
+    "stash": {"pop", "drop"},
+}
+
+
+def is_git_mutating(tokens: list[str]) -> bool:
+    if "git" not in tokens:
+        return False
+    if GIT_MUTATING_SUBCOMMANDS & set(tokens):
+        return True
+    for subcommand, markers in GIT_MUTATING_WITH.items():
+        if subcommand in tokens and markers & set(tokens):
+            return True
+    return False
+
 
 BASE_BRANCHES = {"main", "master", "prod", "production"}
 
@@ -185,10 +192,12 @@ def main() -> int:
     if tool_name == "Bash":
         command = str(tool_input.get("command") or "")
 
-        unquoted = QUOTED_STRING.sub('""', command)
+        tokens = command.translate(SHELL_PUNCTUATION).split()
         missing_cli_skills = []
-        for cli in CLI_COMMAND.findall(unquoted):
-            skill = CLI_SKILLS[cli]
+        for token in tokens:
+            if token not in CLI_SKILLS:
+                continue
+            skill = CLI_SKILLS[token]
             if skill in missing_cli_skills:
                 continue
             if _marker_present(session_id, agent_id, skill):
@@ -204,7 +213,7 @@ def main() -> int:
             )
             return 0
 
-        if not GIT_MUTATING_COMMAND.search(command):
+        if not is_git_mutating(tokens):
             return 0
         if _marker_present(session_id, agent_id):
             return 0
